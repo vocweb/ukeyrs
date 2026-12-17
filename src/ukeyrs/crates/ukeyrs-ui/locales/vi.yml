@@ -1,0 +1,363 @@
+# UKeyRs locale catalog. Generated from the pinned design oracle mapping.
+_version: 1
+actions:
+  open_keyboard_settings: "Cài đặt Bàn phím"
+  open_keyboard_settings_other: "Mở cài đặt bàn phím"
+app:
+  name: "UKeyRs"
+common:
+  active: "Đang hoạt động"
+  cancel: "Hủy"
+  default: "Mặc định"
+  extension: "Mở rộng"
+  open: "Mở…"
+  restore_defaults: "Khôi phục mặc định"
+  save: "Lưu"
+  search: "Tìm kiếm"
+converter:
+  char_count: "34 ký tự"
+  clear: "Xóa"
+  convert: "Chuyển mã"
+  copy: "Sao chép"
+  from: "Nguồn"
+  legacy_notice: "Khi đích là bảng mã cũ, ký tự không biểu diễn được sẽ được đếm và báo tại đây trước khi bạn sao chép."
+  normalize_nfc: "Chuẩn hóa NFC trước khi chuyển"
+  paste: "Dán"
+  privacy_status: "Chỉ đọc clipboard khi bạn nhấn Dán · Không lưu văn bản"
+  remove_marks: "Bỏ dấu"
+  result: "Kết quả"
+  result_sample: "Go~ tie^'ng Vie^.t nhanh va` chi'nh xa'c."
+  sample: "Gõ tiếng Việt nhanh và chính xác."
+  source: "Văn bản nguồn"
+  swap_direction: "Đảo chiều chuyển mã"
+  title: "Công cụ chuyển mã"
+  to: "Đích"
+dialogs:
+  edit_macro:
+    duplicate: "“vn” đã có trong danh sách."
+    title: "Sửa gõ tắt"
+  labels:
+    edit_macro: "Dialog · sửa gõ tắt"
+    record_shortcut: "Popover · ghi phím tắt"
+    restore_defaults: "AlertDialog · khôi phục"
+    shortcut_conflict: "AlertDialog · xung đột phím tắt"
+  record_shortcut:
+    body: "Dùng ít nhất một phím bổ trợ (⌃ ⌥ ⇧ ⌘). Nhấn Esc để hủy."
+    title: "Nhấn tổ hợp phím mới"
+    turn_off: "Tắt phím tắt"
+  restore_shortcuts:
+    body: "Tổ hợp phím và trạng thái bật phím tắt sẽ trở về mặc định. Các cài đặt khác không bị ảnh hưởng."
+    title: "Khôi phục phím tắt mặc định?"
+  shortcut_unverified:
+    message: "Chưa xác minh được tổ hợp này với hệ thống. Hãy thử tổ hợp khác."
+  restore_defaults:
+    body: "Các tùy chọn của trang Kiểu gõ sẽ trở về mặc định. Danh sách gõ tắt không bị ảnh hưởng."
+    confirm: "Khôi phục"
+    title: "Khôi phục cài đặt mặc định?"
+  shortcut_conflict:
+    body: "macOS đang dùng Control–Space để chọn nguồn nhập trước đó. Hãy chọn tổ hợp khác cho V/E."
+    choose_another: "Chọn tổ hợp khác"
+    title: "Không dùng được tổ hợp này"
+encoding:
+  unicode_precomposed: "Unicode dựng sẵn"
+  viqr: "VIQR"
+input_menu:
+  about: "Giới thiệu UKeyRs"
+  control_panel: "Bảng điều khiển…"
+  converter: "Công cụ chuyển mã…"
+  direct_input: "Gõ trực tiếp (E)"
+  encoding: "Bảng mã"
+  input_method: "Kiểu gõ"
+  legend:
+    direct: "E · gõ trực tiếp, phím đi nguyên trạng"
+    title: "Biểu tượng nguồn trên thanh menu"
+    vietnamese: "V · gõ tiếng Việt theo kiểu đang chọn"
+  provided_by_macos: "Phần do macOS cung cấp"
+  settings: "Cài đặt UKeyRs…"
+  system:
+    abc: "ABC"
+    emoji: "Hiển thị Biểu tượng & Ký hiệu"
+    japanese: "Tiếng Nhật – Romaji"
+    keyboard_settings: "Mở Cài đặt Bàn phím…"
+  typing_mode: "Chế độ gõ"
+  vietnamese: "Tiếng Việt (V)"
+input_method:
+  label: "Kiểu gõ"
+  simple_telex: "Simple Telex"
+  telex: "Telex"
+  viqr: "VIQR"
+  vni: "VNI"
+language:
+  english: "English"
+  vietnamese: "Tiếng Việt"
+macros:
+  abbreviation: "Viết tắt"
+  replacement: "Nội dung thay thế"
+  samples:
+    cam_on: "cảm ơn bạn"
+    duoc: "được"
+    khong: "không"
+    viet_nam: "Việt Nam"
+main:
+  active:
+    title: "Nguồn nhập UKeyRs đang hoạt động"
+  convert: "Chuyển mã"
+  flexible_mark_order: "Gõ dấu linh hoạt"
+  guide: "Hướng dẫn"
+  inactive:
+    description: "Chọn UKeyRs trong menu Input trên thanh menu, hoặc thêm nguồn trong Cài đặt Bàn phím."
+    title: "UKeyRs chưa được chọn làm nguồn nhập"
+  interface_language: "Ngôn ngữ giao diện"
+  settings: "Cài đặt…"
+  switch_key: "Phím chuyển"
+  title: "Bảng điều khiển"
+mode:
+  direct: "Gõ trực tiếp"
+  label: "Chế độ gõ"
+  vietnamese: "Tiếng Việt"
+onboarding:
+  actions:
+    back: "Quay lại"
+    finish: "Bắt đầu gõ"
+    next: "Tiếp tục"
+  add_source:
+    step_1: "Mở Cài đặt Hệ thống › Bàn phím"
+    step_2: "Trong mục Nguồn nhập, chọn Sửa…"
+    step_3: "Nhấn + rồi chọn Tiếng Việt › UKeyRs"
+    step_4: "Chọn UKeyRs trên thanh menu"
+    title: "Thêm UKeyRs vào danh sách nguồn nhập"
+  password:
+    body: "Với ô mật khẩu được ứng dụng báo, UKeyRs tự ngừng xử lý. Terminal và một số prompt không báo ô bí mật, vì vậy hãy chuyển sang nguồn ABC trước khi nhập mật khẩu ở đó."
+    title: "Khi nhập mật khẩu"
+    undo: "Muốn ngừng dùng? Chọn nguồn hệ thống, bỏ UKeyRs khỏi danh sách nguồn rồi xóa gói. Xem Cài đặt › Giới thiệu."
+  step_counter:
+    label: "Bước"
+  steps:
+    add_source: "Thêm nguồn nhập"
+    security: "Bảo mật"
+    switch_modes: "Chuyển chế độ"
+    welcome: "Giới thiệu"
+  switch_modes:
+    source_switch:
+      description: "Do macOS quản lý. IME Nhật giữ toàn quyền chữ và ứng viên của nó."
+      title: "Đổi nguồn nhập (Việt ↔ Nhật ↔ ABC)"
+    title: "Hai lớp chuyển đổi, mỗi lớp một phím"
+    ve_switch:
+      description: "Giữ nguyên nguồn. Bạn có thể đổi hoặc tắt tổ hợp này trong Cài đặt."
+      title: "Đổi V/E trong UKeyRs"
+  title: "Chào mừng đến với UKeyRs"
+  welcome:
+    body: "UKeyRs gõ Telex và VNI, chạy ngoại tuyến và chỉ dùng cơ chế nguồn nhập chuẩn của macOS."
+    facts:
+      marks: "Gõ dấu theo thứ tự tùy ý"
+      permissions: "Không cần quyền Input Monitoring hay Accessibility"
+      privacy: "Không mạng, không ghi nhật ký phím"
+    title: "Bộ gõ tiếng Việt cho macOS, dùng song song với IME tiếng Nhật"
+  other:
+    add_source:
+      step_1: "Mở cài đặt ngôn ngữ và bàn phím của hệ điều hành"
+      step_2: "Thêm tiếng Việt và nguồn nhập UKeyRs"
+      step_3: "Bật tiện ích UKeyRs nếu hệ thống hỏi"
+      step_4: "Chọn UKeyRs từ thanh trạng thái hoặc khay hệ thống"
+      title: "Thêm UKeyRs vào nguồn nhập"
+    password:
+      body: "Khi ứng dụng báo trường nhạy cảm, UKeyRs ngừng xử lý và dọn phiên trước khi gõ tiếp. Một số ứng dụng không báo, vì vậy hãy chuyển sang nguồn hệ thống khi nhập mật khẩu ở đó."
+      title: "Trường mật khẩu"
+      warning_body: "Chuyển sang nguồn hệ thống trước khi nhập mật khẩu trong các ứng dụng đó."
+      warning_title: "Ứng dụng không báo trường mật khẩu"
+    switch_modes:
+      source_switch:
+        description: "Hệ điều hành hoặc framework nhập liệu quản lý nguồn và phím chuyển của nó."
+        title: "Đổi nguồn nhập (do hệ điều hành quản lý)"
+    welcome:
+      body: "UKeyRs gõ Telex và VNI, chạy ngoại tuyến và không đọc clipboard khi gõ."
+      fact_permissions: "Không cần quyền giám sát bàn phím toàn hệ thống"
+      title: "Bộ gõ tiếng Việt đa nền tảng, hoạt động ngoại tuyến"
+settings:
+  about:
+    architecture: "Kiến trúc"
+    architecture_value: "Apple Silicon (arm64)"
+    credit: "Lõi chuyển từ UniKey của Phạm Kim Long và các tác giả liên quan."
+    license: "Giấy phép"
+    notices: "Thông báo bản quyền"
+    source_code: "Mã nguồn"
+    tagline: "Bộ gõ tiếng Việt ngoại tuyến, viết bằng Rust"
+    uninstall:
+      description: "Chọn nguồn hệ thống, bỏ UKeyRs khỏi danh sách nguồn rồi xóa gói đã cài. Cấu hình tiếng Nhật và bảo mật được giữ nguyên."
+      title: "Hướng dẫn gỡ cài đặt"
+    version: "Phiên bản"
+    version_format: "{version} ({build})"
+  encoding:
+    converter:
+      description: "Chuyển mã hai chiều và bỏ dấu trên văn bản bạn chọn."
+      title: "Công cụ chuyển mã"
+    legacy_note: "Bảng mã cũ chỉ hiển thị đúng với phông tương ứng. Ký tự không có trong bảng mã sẽ được báo trước khi chèn."
+    nfc:
+      description: "Khuyên dùng cho mọi ứng dụng hiện đại."
+    nfd: "Unicode tổ hợp (NFD)"
+    output_encoding: "Bảng mã đầu ra"
+    tcvn3: "TCVN3 (ABC)"
+    tools: "Công cụ"
+    vni_windows:
+      description: "Bảng mã VNI Windows khác với kiểu gõ VNI."
+      title: "VNI Windows"
+  general:
+    appearance: "Giao diện"
+    guide:
+      description: "Cách thêm, chọn và gỡ nguồn nhập UKeyRs."
+      label: "Hướng dẫn bắt đầu"
+      show: "Xem lại"
+    input_source:
+      description: "Chế độ V/E chỉ hiển thị khi UKeyRs là nguồn nhập đang chọn."
+      label: "Nguồn nhập UKeyRs"
+    interface_language:
+      description: "Áp dụng ngay cho cửa sổ, menu và thông báo của UKeyRs."
+      label: "Ngôn ngữ giao diện"
+    source_inactive: "Chưa chọn"
+    source_unavailable: "Không khả dụng"
+    source_unverified: "Chưa xác minh"
+    macos_sources: "Nguồn nhập macOS"
+    status: "Trạng thái"
+    switch_source:
+      description: "Do macOS quản lý. UKeyRs không tự giành lại nguồn khi bạn chọn tiếng Nhật hoặc ABC."
+      label: "Đổi nguồn nhập"
+    theme:
+      description: "UKeyRs chỉ dùng giao diện tối."
+      label: "Chủ đề"
+      value: "Tối"
+    typing_mode:
+      label: "Chế độ gõ"
+      description: "Đổi V/E giữ nguyên nguồn nhập hiện tại."
+  macros:
+    add: "Thêm gõ tắt"
+    count: "4 mục"
+    edit: "Sửa gõ tắt"
+    enable:
+      description: "Mở rộng ngay khi gõ. Danh sách lưu cục bộ trên máy, UKeyRs không tự học từ bạn gõ."
+      title: "Bật gõ tắt"
+    export: "Xuất…"
+    find_placeholder: "Tìm gõ tắt"
+    import: "Nhập…"
+    list: "Danh sách gõ tắt"
+    remove: "Xóa gõ tắt đã chọn"
+  nav:
+    about: "Giới thiệu"
+    encoding: "Bảng mã"
+    general: "Chung"
+    macros: "Gõ tắt"
+    privacy: "Quyền riêng tư"
+    shortcuts: "Phím tắt"
+    typing: "Kiểu gõ"
+  privacy:
+    commitments: "Cam kết dữ liệu"
+    configuration:
+      description: "Chỉ các tùy chọn trong cửa sổ này và danh sách gõ tắt khi bạn bật."
+      title: "Cấu hình UKeyRs"
+    no_clipboard:
+      description: "Công cụ chuyển mã chỉ đọc clipboard khi bạn nhấn Dán."
+      title: "Không đọc clipboard khi gõ"
+    no_logging:
+      description: "Không lưu lịch sử từ hay nội dung lỗi. Chỉ giữ từ đang soạn trong RAM."
+      title: "Không ghi nhật ký phím"
+    no_permissions:
+      description: "Gõ và đổi V/E hoạt động khi không có Input Monitoring hay Accessibility."
+      title: "Không cần quyền giám sát bàn phím"
+    offline:
+      description: "Không telemetry, không tự cập nhật qua mạng, không gửi chuỗi đi đâu."
+      title: "Hoạt động hoàn toàn ngoại tuyến"
+    password_fields:
+      description: "UKeyRs ngừng xử lý, dọn phiên và không chốt từ cũ vào ô đó."
+      title: "Ô mật khẩu được ứng dụng báo"
+    reveal_data: "Hiện trong Finder"
+    secure_input:
+      description: "Không tắt chế độ V. Bạn vẫn gõ tiếng Việt trong ô thường."
+      title: "Secure Input của ứng dụng khác"
+    sensitive_fields: "Trường nhạy cảm"
+    stored_data: "Dữ liệu lưu trên máy"
+    terminal_warning:
+      body: "Trước khi nhập mật khẩu ở đây, hãy chuyển sang nguồn ABC bằng Control–Space."
+      title: "Terminal và prompt không báo ô bí mật"
+  sections:
+    extensions: "Mở rộng"
+    input: "Bộ gõ"
+    system: "Hệ thống"
+  shortcuts:
+    combination:
+      description: "Mỗi lần nhấn đổi chế độ đúng một lần. Giữ phím không lặp lại lệnh."
+      label: "Tổ hợp phím"
+    conflict:
+      body: "UKeyRs giữ nguyên thao tác gốc. Bạn vẫn đổi V/E được từ menu Input trên thanh menu."
+      title: "Khi tổ hợp bị hệ thống giữ"
+    enable: "Bật phím tắt"
+    macos_switching:
+      label: "Đổi nguồn nhập (macOS)"
+      note: "Các phím này do macOS quản lý. Với từ ba nguồn trở lên, Control–Space có thể quay về nguồn khác nguồn Nhật."
+    next_source: "Chọn nguồn kế tiếp"
+    open_shortcuts: "Phím tắt macOS"
+    previous_source: "Chọn nguồn trước đó"
+    record: "Ghi lại"
+    terminal:
+      description: "UKeyRs không đoán pane tmux hay chế độ Neovim từ phím gõ."
+      label: "Terminal"
+      title: "Đổi chế độ thủ công trong terminal"
+    ve_mode: "Chuyển chế độ V/E"
+  search:
+    no_results: "Không tìm thấy cài đặt phù hợp."
+  title: "Cài đặt UKeyRs"
+  typing:
+    flexible_marks:
+      description: "Thêm mũ, móc hoặc thanh sau phụ âm cuối. Ví dụ: vietej → việt"
+      title: "Gõ dấu linh hoạt"
+    input_method:
+      description: "Áp dụng cho từ tiếp theo, không đổi từ đang soạn."
+    repeat_mark:
+      description: "Gõ lặp phím dấu để trả lại ký tự gốc. Ví dụ: ass → as"
+      title: "Bỏ dấu bằng phím lặp"
+    restore_invalid:
+      description: "Khi kết thúc từ, trả lại phím gốc cho từ tiếng Anh. Ví dụ: text giữ nguyên."
+      title: "Tự khôi phục từ không hợp lệ"
+    spell_check:
+      description: "Chỉ ghép dấu khi âm tiết hợp lệ."
+      label: "Kiểm tra chính tả tiếng Việt"
+    spelling: "Chính tả"
+    telex:
+      description: "Ví dụ: vieetj → việt"
+    tone_marks: "Đặt dấu"
+    tone_placement:
+      classic: "Kiểu cũ · hòa, thúy"
+      modern: "Kiểu mới · hoà, thuý"
+    vni:
+      description: "Ví dụ: vie6t5 → việt"
+tone_placement:
+  classic: "Kiểu cũ"
+  label: "Vị trí dấu thanh"
+  modern: "Kiểu mới"
+
+# Ghi đè nhãn component GPUI Kit để tiếng Việt không rơi về tiếng Anh.
+# ベトナム語で GPUI Kit コンポーネントのラベルが英語へ落ちないよう上書きする。
+gpui_component:
+  Dialog:
+    ok: "Đồng ý"
+    cancel: "Hủy"
+  TitleBar:
+    minimize: "Thu nhỏ"
+    restore: "Khôi phục"
+    maximize: "Phóng to"
+    close: "Đóng"
+  Settings:
+    "Reset All": "Khôi phục tất cả"
+    no_results: "Không tìm thấy mục nào"
+    no_results_description: "Thử từ khóa khác."
+    search_placeholder: "Tìm kiếm cài đặt…"
+  Input:
+    Clear: "Xóa"
+    "Copy": "Sao chép"
+    Cut: "Cắt"
+    Paste: "Dán"
+    "Select All": "Chọn tất cả"
+    "Show Password": "Hiện mật khẩu"
+    "Hide Password": "Ẩn mật khẩu"
+  Select:
+    placeholder: "Chọn…"
+  List:
+    search_placeholder: "Tìm kiếm…"

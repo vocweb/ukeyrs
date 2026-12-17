@@ -1,0 +1,14 @@
+[package]
+name = "ukeyrs-platform"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+ukeyrs-config.workspace = true
+serde = { version = "=1.0.230", features = ["derive"] }
+
+[lints]
+workspace = true

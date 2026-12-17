@@ -6,8 +6,10 @@
 
 mod buffer;
 mod config;
+mod config_store;
 mod error;
 mod handle;
+mod menu_ffi;
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
@@ -18,8 +20,10 @@ use unikey_core::{
 
 pub use buffer::UnikeyBuffer;
 pub use config::{UnikeyConfig, UnikeyConfigSnapshot};
+pub use config_store::UnikeyConfigStoreHandle;
 use error::Status;
 pub use handle::UnikeySessionHandle;
+pub use menu_ffi::{UnikeyMenuSnapshot, UnikeyMenuSnapshotEntry};
 
 const OUTCOME_FLAG_CONSUMED: u32 = 1 << 0;
 const OUTCOME_FLAG_FINALIZE: u32 = 1 << 1;

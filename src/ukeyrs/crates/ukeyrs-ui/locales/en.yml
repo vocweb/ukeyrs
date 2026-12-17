@@ -1,0 +1,363 @@
+# UKeyRs locale catalog. Generated from the pinned design oracle mapping.
+_version: 1
+actions:
+  open_keyboard_settings: "Keyboard Settings"
+  open_keyboard_settings_other: "Open keyboard settings"
+app:
+  name: "UKeyRs"
+common:
+  active: "Active"
+  cancel: "Cancel"
+  default: "Default"
+  extension: "Extension"
+  open: "Open…"
+  restore_defaults: "Restore Defaults"
+  save: "Save"
+  search: "Search"
+converter:
+  char_count: "34 characters"
+  clear: "Clear"
+  convert: "Convert"
+  copy: "Copy"
+  from: "From"
+  legacy_notice: "For legacy targets, characters that cannot be represented are counted and reported here before you copy."
+  normalize_nfc: "Normalize to NFC first"
+  paste: "Paste"
+  privacy_status: "Reads the clipboard only when you press Paste · Text is never saved"
+  remove_marks: "Remove marks"
+  result: "Result"
+  result_sample: "Go~ tie^'ng Vie^.t nhanh va` chi'nh xa'c."
+  sample: "Gõ tiếng Việt nhanh và chính xác."
+  source: "Source text"
+  swap_direction: "Swap direction"
+  title: "Encoding Converter"
+  to: "To"
+dialogs:
+  edit_macro:
+    duplicate: "“vn” is already in the list."
+    title: "Edit Macro"
+  labels:
+    edit_macro: "Dialog · edit macro"
+    record_shortcut: "Popover · record shortcut"
+    restore_defaults: "AlertDialog · restore"
+    shortcut_conflict: "AlertDialog · shortcut conflict"
+  record_shortcut:
+    body: "Use at least one modifier (⌃ ⌥ ⇧ ⌘). Press Esc to cancel."
+    title: "Press the new key combination"
+    turn_off: "Turn Off Shortcut"
+  restore_shortcuts:
+    body: "The shortcut combination and enabled state will return to defaults. Other settings stay unchanged."
+    title: "Restore default shortcut?"
+  shortcut_unverified:
+    message: "Could not verify this combination with the system. Try another combination."
+  restore_defaults:
+    body: "Typing options return to their defaults. Your macro list is not affected."
+    confirm: "Restore"
+    title: "Restore default settings?"
+  shortcut_conflict:
+    body: "macOS uses Control–Space to select the previous input source. Choose another combination for V/E."
+    choose_another: "Choose Another"
+    title: "This combination can't be used"
+encoding:
+  unicode_precomposed: "Unicode precomposed"
+  viqr: "VIQR"
+input_menu:
+  about: "About UKeyRs"
+  control_panel: "Control Panel…"
+  converter: "Encoding Converter…"
+  direct_input: "Direct input (E)"
+  encoding: "Encoding"
+  input_method: "Input Method"
+  legend:
+    direct: "E · direct input, keys pass through"
+    title: "Menu bar source icon"
+    vietnamese: "V · Vietnamese, current input method"
+  provided_by_macos: "Provided by macOS"
+  settings: "UKeyRs Settings…"
+  system:
+    abc: "ABC"
+    emoji: "Show Emoji & Symbols"
+    japanese: "Japanese – Romaji"
+    keyboard_settings: "Open Keyboard Settings…"
+  typing_mode: "Typing mode"
+  vietnamese: "Vietnamese (V)"
+input_method:
+  label: "Input method"
+  simple_telex: "Simple Telex"
+  telex: "Telex"
+  viqr: "VIQR"
+  vni: "VNI"
+language:
+  english: "English"
+  vietnamese: "Vietnamese"
+macros:
+  abbreviation: "Abbreviation"
+  replacement: "Replacement"
+  samples:
+    cam_on: "cảm ơn bạn"
+    duoc: "được"
+    khong: "không"
+    viet_nam: "Việt Nam"
+main:
+  active:
+    title: "UKeyRs input source is active"
+  convert: "Convert"
+  flexible_mark_order: "Flexible mark order"
+  guide: "Guide"
+  inactive:
+    description: "Pick UKeyRs from the Input menu in the menu bar, or add it in Keyboard Settings."
+    title: "UKeyRs is not the selected input source"
+  interface_language: "Interface language"
+  settings: "Settings…"
+  switch_key: "Switch key"
+  title: "Control Panel"
+mode:
+  direct: "Direct input"
+  label: "Typing mode"
+  vietnamese: "Vietnamese"
+onboarding:
+  actions:
+    back: "Back"
+    finish: "Start typing"
+    next: "Continue"
+  add_source:
+    step_1: "Open System Settings › Keyboard"
+    step_2: "Under Text Input › Input Sources, click Edit…"
+    step_3: "Click + and choose Vietnamese › UKeyRs"
+    step_4: "Choose UKeyRs in the menu bar"
+    title: "Add UKeyRs to your input sources"
+  password:
+    body: "For password fields that apps report, UKeyRs stops processing on its own. Terminals and some prompts don't report secret input, so switch to the ABC source before typing a password there."
+    title: "When typing passwords"
+    undo: "Want to stop using it? Pick a system source, remove UKeyRs from the list, then delete the bundle. See Settings › About."
+  step_counter:
+    label: "Step"
+  steps:
+    add_source: "Add input source"
+    security: "Security"
+    switch_modes: "Switch modes"
+    welcome: "Welcome"
+  switch_modes:
+    source_switch:
+      description: "Managed by macOS. The Japanese IME keeps full control of its text and candidates."
+      title: "Switch input source (Vietnamese ↔ Japanese ↔ ABC)"
+    title: "Two switching layers, one key each"
+    ve_switch:
+      description: "Keeps the source. You can change or turn off this combination in Settings."
+      title: "Switch V/E inside UKeyRs"
+  title: "Welcome to UKeyRs"
+  welcome:
+    body: "UKeyRs types Telex and VNI, runs offline and only uses the standard macOS input source mechanism."
+    facts:
+      marks: "Type marks in any order"
+      permissions: "No Input Monitoring or Accessibility permission needed"
+      privacy: "No network, no keystroke log"
+    title: "A Vietnamese input method for macOS that works alongside the Japanese IME"
+  other:
+    add_source:
+      step_1: "Open your operating system's language and keyboard settings"
+      step_2: "Add Vietnamese and the UKeyRs input source"
+      step_3: "Enable the UKeyRs add-on if the system asks"
+      step_4: "Pick UKeyRs from the status bar or system tray"
+      title: "Add UKeyRs to your input sources"
+    password:
+      body: "When an app reports a sensitive field, UKeyRs stops processing and clears the session before more keys. Some apps do not report it, so switch to a system source before typing a password there."
+      title: "Password fields"
+      warning_body: "Switch to a system source before typing a password in those apps."
+      warning_title: "Apps that do not report password fields"
+    switch_modes:
+      source_switch:
+        description: "The operating system or input framework manages sources and its switching key."
+        title: "Switch input source (managed by the OS)"
+    welcome:
+      body: "UKeyRs types Telex and VNI, runs offline and never reads the clipboard while typing."
+      fact_permissions: "No global keyboard monitoring permission required"
+      title: "A cross-platform Vietnamese input method that runs offline"
+settings:
+  about:
+    architecture: "Architecture"
+    architecture_value: "Apple Silicon (arm64)"
+    credit: "Core ported from UniKey by Phạm Kim Long and contributors."
+    license: "License"
+    notices: "Licenses & notices"
+    source_code: "Source code"
+    tagline: "An offline Vietnamese input method written in Rust"
+    uninstall:
+      description: "Pick a system source, remove UKeyRs from the source list, then delete the installed bundle. Japanese and security settings stay intact."
+      title: "Uninstall guide"
+    version: "Version"
+    version_format: "{version} ({build})"
+  encoding:
+    converter:
+      description: "Convert both ways or strip marks on text you choose."
+      title: "Encoding converter"
+    legacy_note: "Legacy encodings only display with matching fonts. Characters missing from the encoding are reported before insertion."
+    nfc:
+      description: "Recommended for all modern apps."
+    nfd: "Unicode decomposed (NFD)"
+    output_encoding: "Output encoding"
+    tcvn3: "TCVN3 (ABC)"
+    tools: "Tools"
+    vni_windows:
+      description: "The VNI Windows encoding is not the VNI input method."
+      title: "VNI Windows"
+  general:
+    appearance: "Appearance"
+    guide:
+      description: "How to add, select and remove the UKeyRs input source."
+      label: "Getting started"
+      show: "Show"
+    input_source:
+      description: "The V/E mode is shown only while UKeyRs is the selected input source."
+      label: "UKeyRs input source"
+    interface_language:
+      description: "Applies immediately to UKeyRs windows, menus and alerts."
+      label: "Interface language"
+    source_inactive: "Not selected"
+    source_unavailable: "Unavailable"
+    source_unverified: "Unverified"
+    macos_sources: "macOS input sources"
+    status: "Status"
+    switch_source:
+      description: "Managed by macOS. UKeyRs never takes the source back when you pick Japanese or ABC."
+      label: "Switch input source"
+    theme:
+      description: "UKeyRs uses a dark appearance only."
+      label: "Theme"
+      value: "Dark"
+    typing_mode:
+      label: "Typing mode"
+      description: "Switching V/E keeps the current input source."
+  macros:
+    add: "Add macro"
+    count: "4 items"
+    edit: "Edit macro"
+    enable:
+      description: "Expands as you type. The list is stored on this Mac only; UKeyRs never learns from what you type."
+      title: "Enable macros"
+    export: "Export…"
+    find_placeholder: "Find macro"
+    import: "Import…"
+    list: "Macro list"
+    remove: "Remove selected macro"
+  nav:
+    about: "About"
+    encoding: "Encoding"
+    general: "General"
+    macros: "Macros"
+    privacy: "Privacy"
+    shortcuts: "Shortcuts"
+    typing: "Typing"
+  privacy:
+    commitments: "Data commitments"
+    configuration:
+      description: "Only the options in this window, plus the macro list when you enable it."
+      title: "UKeyRs configuration"
+    no_clipboard:
+      description: "The converter reads the clipboard only when you press Paste."
+      title: "Never reads the clipboard while typing"
+    no_logging:
+      description: "No word history or error content. Only the word being composed is kept in RAM."
+      title: "No keystroke logging"
+    no_permissions:
+      description: "Typing and V/E switching work without Input Monitoring or Accessibility."
+      title: "No keyboard monitoring permission"
+    offline:
+      description: "No telemetry, no network updates, no text sent anywhere."
+      title: "Works fully offline"
+    password_fields:
+      description: "UKeyRs stops processing, clears the session and never commits the previous word there."
+      title: "Password fields reported by apps"
+    reveal_data: "Show in Finder"
+    secure_input:
+      description: "Does not turn V off. You can keep typing Vietnamese in regular fields."
+      title: "Secure Input held by another app"
+    sensitive_fields: "Sensitive fields"
+    stored_data: "Data stored on this Mac"
+    terminal_warning:
+      body: "Before typing a password there, switch to the ABC source with Control–Space."
+      title: "Terminals and prompts may not report secret input"
+  sections:
+    extensions: "Extensions"
+    input: "Input"
+    system: "System"
+  shortcuts:
+    combination:
+      description: "Each press switches once. Holding the keys does not repeat."
+      label: "Key combination"
+    conflict:
+      body: "UKeyRs leaves the original action alone. You can still switch V/E from the Input menu in the menu bar."
+      title: "When the system keeps this combination"
+    enable: "Enable shortcut"
+    macos_switching:
+      label: "Switch input source (macOS)"
+      note: "macOS manages these keys. With three or more sources, Control–Space may return to a source other than Japanese."
+    next_source: "Select next source in Input menu"
+    open_shortcuts: "macOS Shortcuts"
+    previous_source: "Select the previous input source"
+    record: "Record"
+    terminal:
+      description: "UKeyRs does not guess tmux panes or Neovim modes from keystrokes."
+      label: "Terminal"
+      title: "Switch modes manually in terminals"
+    ve_mode: "Switch V/E mode"
+  search:
+    no_results: "No matching settings."
+  title: "UKeyRs Settings"
+  typing:
+    flexible_marks:
+      description: "Add hats, hooks or tones after the final consonant. Example: vietej → việt"
+      title: "Flexible mark order"
+    input_method:
+      description: "Applies from the next word; the word being composed is unchanged."
+    repeat_mark:
+      description: "Repeat a mark key to get the plain letter back. Example: ass → as"
+      title: "Undo a mark by repeating its key"
+    restore_invalid:
+      description: "At the end of a word, return the original keys for English words. Example: text stays text."
+      title: "Restore invalid words"
+    spell_check:
+      description: "Only apply marks to valid syllables."
+      label: "Vietnamese spell check"
+    spelling: "Spelling"
+    telex:
+      description: "Example: vieetj → việt"
+    tone_marks: "Tone marks"
+    tone_placement:
+      classic: "Classic · hòa, thúy"
+      modern: "Modern · hoà, thuý"
+    vni:
+      description: "Example: vie6t5 → việt"
+tone_placement:
+  classic: "Classic"
+  label: "Tone placement"
+  modern: "Modern"
+
+# Override GPUI Kit component labels in English.
+# 英語版 GPUI Kit コンポーネントラベルの上書き。
+gpui_component:
+  Dialog:
+    ok: "OK"
+    cancel: "Cancel"
+  TitleBar:
+    minimize: "Minimize"
+    restore: "Restore"
+    maximize: "Maximize"
+    close: "Close"
+  Settings:
+    "Reset All": "Restore All"
+    no_results: "No settings found"
+    no_results_description: "Try a different search."
+    search_placeholder: "Search settings…"
+  Input:
+    Clear: "Clear"
+    "Copy": "Copy"
+    Cut: "Cut"
+    Paste: "Paste"
+    "Select All": "Select All"
+    "Show Password": "Show Password"
+    "Hide Password": "Hide Password"
+  Select:
+    placeholder: "Select…"
+  List:
+    search_placeholder: "Search…"

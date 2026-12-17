@@ -12,6 +12,8 @@ repository = "https://github.com/vocweb/ukeyrs"
 
 [workspace.dependencies]
 unikey-core = { path = "crates/unikey-core" }
+ukeyrs-config = { path = "crates/ukeyrs-config" }
+ukeyrs-platform = { path = "crates/ukeyrs-platform" }
 zeroize = { version = "=1.9.2", default-features = false }
 
 [workspace.lints.rust]

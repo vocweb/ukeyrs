@@ -39,6 +39,9 @@ pub(crate) enum Status {
     /// FFI 境界で予期しない panic を捕捉しました。
     /// Đã bắt một panic bất ngờ tại biên FFI.
     InternalPanic = 10,
+    /// 設定ファイルまたは IPC の入出力に失敗しました。
+    /// Lỗi vào/ra của tệp cấu hình hoặc IPC.
+    IoError = 11,
 }
 
 impl Status {

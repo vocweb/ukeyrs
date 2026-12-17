@@ -1,0 +1,359 @@
+{
+  "schema": 1,
+  "description": "Ảnh GPUI driver của các màn hình nền ứng dụng cho cổng so khớp nội bộ; phần M4 được khoanh vùng bằng mask trong baselines_base.json.",
+  "screens": [
+    {
+      "name": "main",
+      "logical_size": [
+        460,
+        450
+      ],
+      "env": {
+        "UKEYRS_CAPTURE_SCREEN": "main",
+        "UKEYRS_CAPTURE_STATE": "default"
+      }
+    },
+    {
+      "name": "main-mode_e",
+      "logical_size": [
+        460,
+        450
+      ],
+      "env": {
+        "UKEYRS_CAPTURE_SCREEN": "main",
+        "UKEYRS_CAPTURE_STATE": "mode_e"
+      }
+    },
+    {
+      "name": "main-lang_en",
+      "logical_size": [
+        460,
+        450
+      ],
+      "env": {
+        "UKEYRS_CAPTURE_SCREEN": "main",
+        "UKEYRS_CAPTURE_STATE": "lang_en"
+      }
+    },
+    {
+      "name": "main-mode_e-lang_en",
+      "logical_size": [
+        460,
+        450
+      ],
+      "env": {
+        "UKEYRS_CAPTURE_SCREEN": "main",
+        "UKEYRS_CAPTURE_STATE": "mode_e_lang_en"
+      }
+    },
+    {
+      "name": "main-source_inactive",
+      "logical_size": [
+        460,
+        536
+      ],
+      "env": {
+        "UKEYRS_CAPTURE_SCREEN": "main",
+        "UKEYRS_CAPTURE_STATE": "source_inactive"
+      }
+    },
+    {
+      "name": "main-source_inactive-lang_en",
+      "logical_size": [
+        460,
+        520
+      ],
+      "env": {
+        "UKEYRS_CAPTURE_SCREEN": "main",
+        "UKEYRS_CAPTURE_STATE": "source_inactive_lang_en"
+      }
+    },
+    {
+      "name": "onboarding",
+      "logical_size": [
+        680,
+        500
+      ],
+      "env": {
+        "UKEYRS_CAPTURE_SCREEN": "onboarding",
+        "UKEYRS_CAPTURE_STATE": "step_1"
+      }
+    },
+    {
+      "name": "onboarding-step_2",
+      "logical_size": [
+        680,
+        500
+      ],
+      "env": {
+        "UKEYRS_CAPTURE_SCREEN": "onboarding",
+        "UKEYRS_CAPTURE_STATE": "step_2"
+      }
+    },
+    {
+      "name": "onboarding-step_3",
+      "logical_size": [
+        680,
+        500
+      ],
+      "env": {
+        "UKEYRS_CAPTURE_SCREEN": "onboarding",
+        "UKEYRS_CAPTURE_STATE": "step_3"
+      }
+    },
+    {
+      "name": "onboarding-step_4",
+      "logical_size": [
+        680,
+        500
+      ],
+      "env": {
+        "UKEYRS_CAPTURE_SCREEN": "onboarding",
+        "UKEYRS_CAPTURE_STATE": "step_4"
+      }
+    },
+    {
+      "name": "onboarding-lang_en",
+      "logical_size": [
+        680,
+        500
+      ],
+      "env": {
+        "UKEYRS_CAPTURE_SCREEN": "onboarding",
+        "UKEYRS_CAPTURE_STATE": "lang_en"
+      }
+    },
+    {
+      "name": "settings-general",
+      "logical_size": [
+        820,
+        700
+      ],
+      "env": {
+        "UKEYRS_CAPTURE_SCREEN": "settings-general",
+        "UKEYRS_CAPTURE_STATE": "default"
+      }
+    },
+    {
+      "name": "settings-general-lang_en",
+      "logical_size": [
+        820,
+        700
+      ],
+      "env": {
+        "UKEYRS_CAPTURE_SCREEN": "settings-general",
+        "UKEYRS_CAPTURE_STATE": "lang_en"
+      }
+    },
+    {
+      "name": "settings-typing",
+      "logical_size": [
+        820,
+        700
+      ],
+      "env": {
+        "UKEYRS_CAPTURE_SCREEN": "settings-typing",
+        "UKEYRS_CAPTURE_STATE": "default"
+      }
+    },
+    {
+      "name": "settings-typing-lang_en",
+      "logical_size": [
+        820,
+        700
+      ],
+      "env": {
+        "UKEYRS_CAPTURE_SCREEN": "settings-typing",
+        "UKEYRS_CAPTURE_STATE": "lang_en"
+      }
+    },
+    {
+      "name": "settings-shortcuts",
+      "logical_size": [
+        820,
+        700
+      ],
+      "env": {
+        "UKEYRS_CAPTURE_SCREEN": "settings-shortcuts",
+        "UKEYRS_CAPTURE_STATE": "default"
+      }
+    },
+    {
+      "name": "settings-shortcuts-lang_en",
+      "logical_size": [
+        820,
+        700
+      ],
+      "env": {
+        "UKEYRS_CAPTURE_SCREEN": "settings-shortcuts",
+        "UKEYRS_CAPTURE_STATE": "lang_en"
+      }
+    },
+    {
+      "name": "settings-privacy",
+      "logical_size": [
+        820,
+        700
+      ],
+      "env": {
+        "UKEYRS_CAPTURE_SCREEN": "settings-privacy",
+        "UKEYRS_CAPTURE_STATE": "default"
+      }
+    },
+    {
+      "name": "settings-privacy-lang_en",
+      "logical_size": [
+        820,
+        700
+      ],
+      "env": {
+        "UKEYRS_CAPTURE_SCREEN": "settings-privacy",
+        "UKEYRS_CAPTURE_STATE": "lang_en"
+      }
+    },
+    {
+      "name": "settings-about",
+      "logical_size": [
+        820,
+        700
+      ],
+      "env": {
+        "UKEYRS_CAPTURE_SCREEN": "settings-about",
+        "UKEYRS_CAPTURE_STATE": "default"
+      }
+    },
+    {
+      "name": "settings-about-lang_en",
+      "logical_size": [
+        820,
+        700
+      ],
+      "env": {
+        "UKEYRS_CAPTURE_SCREEN": "settings-about",
+        "UKEYRS_CAPTURE_STATE": "lang_en"
+      }
+    },
+    {
+      "name": "dialog-record",
+      "logical_size": [
+        820,
+        700
+      ],
+      "env": {
+        "UKEYRS_CAPTURE_SCREEN": "settings-shortcuts",
+        "UKEYRS_CAPTURE_STATE": "default"
+      },
+      "driver_commands": [
+        "click id:shortcuts-record-button",
+        "wait 350"
+      ],
+      "probes": [
+        "id:shortcut-recorder-panel"
+      ]
+    },
+    {
+      "name": "dialog-record-lang_en",
+      "logical_size": [
+        820,
+        700
+      ],
+      "env": {
+        "UKEYRS_CAPTURE_SCREEN": "settings-shortcuts",
+        "UKEYRS_CAPTURE_STATE": "lang_en"
+      },
+      "driver_commands": [
+        "click id:shortcuts-record-button",
+        "wait 350"
+      ],
+      "probes": [
+        "id:shortcut-recorder-panel"
+      ]
+    },
+    {
+      "name": "dialog-conflict",
+      "logical_size": [
+        820,
+        700
+      ],
+      "env": {
+        "UKEYRS_CAPTURE_SCREEN": "settings-shortcuts",
+        "UKEYRS_CAPTURE_STATE": "default",
+        "UKEYRS_CAPTURE_SHORTCUT_CHECK": "conflict"
+      },
+      "driver_commands": [
+        "click id:shortcuts-record-button",
+        "wait 60",
+        "key ctrl-space",
+        "wait 100",
+        "move 5 5",
+        "wait 80",
+        "wait 100",
+        "wait 350"
+      ],
+      "probes": [
+        "id:shortcut-conflict-dialog"
+      ]
+    },
+    {
+      "name": "dialog-conflict-lang_en",
+      "logical_size": [
+        820,
+        700
+      ],
+      "env": {
+        "UKEYRS_CAPTURE_SCREEN": "settings-shortcuts",
+        "UKEYRS_CAPTURE_STATE": "lang_en",
+        "UKEYRS_CAPTURE_SHORTCUT_CHECK": "conflict"
+      },
+      "driver_commands": [
+        "click id:shortcuts-record-button",
+        "wait 60",
+        "key ctrl-space",
+        "wait 100",
+        "move 5 5",
+        "wait 80",
+        "wait 100",
+        "wait 350"
+      ],
+      "probes": [
+        "id:shortcut-conflict-dialog"
+      ]
+    },
+    {
+      "name": "dialog-restore",
+      "logical_size": [
+        820,
+        700
+      ],
+      "env": {
+        "UKEYRS_CAPTURE_SCREEN": "settings-typing",
+        "UKEYRS_CAPTURE_STATE": "default"
+      },
+      "driver_commands": [
+        "click id:settings-reset-typing",
+        "wait 350"
+      ],
+      "probes": [
+        "id:restore-typing-dialog"
+      ]
+    },
+    {
+      "name": "dialog-restore-lang_en",
+      "logical_size": [
+        820,
+        700
+      ],
+      "env": {
+        "UKEYRS_CAPTURE_SCREEN": "settings-typing",
+        "UKEYRS_CAPTURE_STATE": "lang_en"
+      },
+      "driver_commands": [
+        "click id:settings-reset-typing",
+        "wait 350"
+      ],
+      "probes": [
+        "id:restore-typing-dialog"
+      ]
+    }
+  ]
+}

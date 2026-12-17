@@ -19,6 +19,9 @@ UNIKEY_STATIC_ASSERT(sizeof(UnikeyConfig) == 40, config_size);
 UNIKEY_STATIC_ASSERT(offsetof(UnikeyConfig, schema_version) == 4, schema_offset);
 UNIKEY_STATIC_ASSERT(offsetof(UnikeyConfig, revision) == 36, revision_offset);
 UNIKEY_STATIC_ASSERT(sizeof(UnikeyConfigSnapshot) == 52, snapshot_size);
+UNIKEY_STATIC_ASSERT(sizeof(UnikeyConfigStoreHandle) == 8, config_store_handle_size);
+UNIKEY_STATIC_ASSERT(sizeof(UnikeyMenuSnapshotEntry) == 216, menu_entry_size);
+UNIKEY_STATIC_ASSERT(sizeof(UnikeyMenuSnapshot) == 6936, menu_snapshot_size);
 UNIKEY_STATIC_ASSERT(offsetof(UnikeyConfigSnapshot, generation) == 8, generation_offset);
 UNIKEY_STATIC_ASSERT(offsetof(UnikeyConfigSnapshot, config) == 12, snapshot_config_offset);
 UNIKEY_STATIC_ASSERT(sizeof(UnikeySessionHandle) == 8, handle_size);
@@ -205,6 +208,106 @@ int unikey_c_abi_harness(void) {
     }
     if (unikey_session_create(NULL, &handle) != UNIKEY_STATUS_NULL_POINTER) {
         return 32;
+    }
+    return 0;
+}
+
+int unikey_c_config_store_harness(const char *dir_path) {
+    UnikeyConfigStoreHandle handle;
+    uint32_t warning = 99u;
+    if (unikey_config_store_abi_version() != UNIKEY_CONFIG_STORE_ABI_VERSION) {
+        return 1;
+    }
+    if (dir_path == NULL) {
+        return 2;
+    }
+    int32_t status = unikey_config_store_open((const uint8_t *)dir_path, strlen(dir_path), &handle,
+                                              &warning);
+    if (status != UNIKEY_STATUS_OK || handle.opaque == 0u || warning != UNIKEY_CONFIG_WARNING_NONE) {
+        return 3;
+    }
+    UnikeyConfigSnapshot snapshot;
+    if (unikey_config_store_snapshot(handle, &snapshot) != UNIKEY_STATUS_OK) {
+        return 4;
+    }
+    if (snapshot.struct_size != sizeof(UnikeyConfigSnapshot) ||
+        snapshot.schema_version != UNIKEY_CONFIG_SCHEMA_VERSION ||
+        snapshot.config.method != UNIKEY_METHOD_TELEX || snapshot.config.viet_key != 1u ||
+        snapshot.config.modern_style != 1u || snapshot.config.charset != UNIKEY_CHARSET_UTF8_NFC ||
+        snapshot.config.revision != 0u || snapshot.generation != 0u) {
+        return 5;
+    }
+    if (unikey_config_store_snapshot(handle, NULL) != UNIKEY_STATUS_NULL_POINTER) {
+        return 6;
+    }
+    uint32_t changed = 7u;
+    if (unikey_config_store_reload(handle, &changed) != UNIKEY_STATUS_OK || changed != 0u) {
+        return 7;
+    }
+    if (unikey_config_store_start_ipc(handle, NULL, 0) != UNIKEY_STATUS_OK) {
+        return 8;
+    }
+    if (unikey_config_store_start_ipc(handle, NULL, 0) != UNIKEY_STATUS_BUSY) {
+        return 9;
+    }
+    if (unikey_config_store_stop_ipc(handle) != UNIKEY_STATUS_OK) {
+        return 10;
+    }
+    if (unikey_config_store_start_watch(handle) != UNIKEY_STATUS_OK) {
+        return 11;
+    }
+    if (unikey_config_store_stop_watch(handle) != UNIKEY_STATUS_OK) {
+        return 12;
+    }
+    if (unikey_menu_abi_version() != UNIKEY_MENU_ABI_VERSION) {
+        return 20;
+    }
+    UnikeyMenuSnapshot menu;
+    memset(&menu, 0, sizeof(menu));
+    if (unikey_menu_snapshot(handle, UNIKEY_MENU_PLATFORM_LINUX, &menu) != UNIKEY_STATUS_OK) {
+        return 21;
+    }
+    if (menu.struct_size != sizeof(UnikeyMenuSnapshot) ||
+        menu.abi_version != UNIKEY_MENU_ABI_VERSION || menu.platform != UNIKEY_MENU_PLATFORM_LINUX ||
+        menu.entry_count != 13u || menu.truncated != 0u) {
+        return 22;
+    }
+    if (menu.entries[0].kind != UNIKEY_MENU_KIND_SECTION_HEADER || menu.entries[0].label_len == 0u ||
+        menu.entries[0].label[0] != 'U') {
+        return 23;
+    }
+    if (menu.entries[1].kind != UNIKEY_MENU_KIND_ITEM || menu.entries[1].action_id != 1u ||
+        menu.entries[1].checked != 1u) {
+        return 24;
+    }
+    uint32_t applied_revision = 0u;
+    if (unikey_menu_apply_action(handle, 2u, &applied_revision) != UNIKEY_STATUS_OK ||
+        applied_revision != 1u) {
+        return 25;
+    }
+    memset(&menu, 0, sizeof(menu));
+    if (unikey_menu_snapshot(handle, UNIKEY_MENU_PLATFORM_LINUX, &menu) != UNIKEY_STATUS_OK ||
+        menu.entries[1].checked != 0u || menu.entries[2].checked != 1u) {
+        return 26;
+    }
+    if (unikey_menu_apply_action(handle, 99u, &applied_revision) != UNIKEY_STATUS_INVALID_ARGUMENT) {
+        return 27;
+    }
+    if (unikey_menu_snapshot(handle, 99u, &menu) != UNIKEY_STATUS_INVALID_ARGUMENT) {
+        return 28;
+    }
+    if (unikey_config_store_close(handle) != UNIKEY_STATUS_OK) {
+        return 13;
+    }
+    if (unikey_config_store_close(handle) != UNIKEY_STATUS_STALE_HANDLE) {
+        return 14;
+    }
+    if (unikey_config_store_open(NULL, 1u, &handle, &warning) != UNIKEY_STATUS_NULL_POINTER) {
+        return 15;
+    }
+    if (unikey_config_store_open((const uint8_t *)dir_path, strlen(dir_path), NULL, &warning) !=
+        UNIKEY_STATUS_NULL_POINTER) {
+        return 16;
     }
     return 0;
 }

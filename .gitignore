@@ -60,6 +60,7 @@ id_ed25519
 # ビルド・パッケージ・テスト・ログの生成物
 /target/
 /src/ukeyrs/target/
+/src/ukeyrs/crates/*/target/
 /dist/
 /build/
 /out/

@@ -18,6 +18,25 @@ extern "C" {
 #define UNIKEY_ABI_VERSION 1u
 #define UNIKEY_FFI_ABI_VERSION 1u
 #define UNIKEY_CONFIG_SCHEMA_VERSION 1u
+#define UNIKEY_CONFIG_STORE_ABI_VERSION 1u
+#define UNIKEY_CONFIG_WARNING_NONE 0u
+#define UNIKEY_CONFIG_WARNING_CORRUPT_FILE 1u
+#define UNIKEY_CONFIG_WARNING_MIGRATED 2u
+#define UNIKEY_MENU_ABI_VERSION 1u
+#define UNIKEY_MENU_MAX_ENTRIES 32u
+#define UNIKEY_MENU_LABEL_BYTES 128u
+#define UNIKEY_MENU_SHORTCUT_TOKENS 4u
+#define UNIKEY_MENU_SHORTCUT_TOKEN_BYTES 12u
+#define UNIKEY_MENU_KIND_SECTION_HEADER 0u
+#define UNIKEY_MENU_KIND_ITEM 1u
+#define UNIKEY_MENU_KIND_SUBMENU 2u
+#define UNIKEY_MENU_KIND_SEPARATOR 3u
+#define UNIKEY_MENU_OWNER_USER 0u
+#define UNIKEY_MENU_OWNER_SYSTEM 1u
+#define UNIKEY_MENU_PLATFORM_MACOS 0u
+#define UNIKEY_MENU_PLATFORM_WINDOWS 1u
+#define UNIKEY_MENU_PLATFORM_LINUX 2u
+#define UNIKEY_MENU_NO_PARENT UINT32_MAX
 
 /* 入力方式の値です。 */
 /* Giá trị kiểu gõ đầu vào. */
@@ -41,6 +60,7 @@ extern "C" {
 #define UNIKEY_STATUS_BUFFER_TOO_SMALL 8
 #define UNIKEY_STATUS_INVALID_UNICODE 9
 #define UNIKEY_STATUS_INTERNAL_PANIC 10
+#define UNIKEY_STATUS_IO_ERROR 11
 
 /* 出力結果フラグのビットです。 */
 /* Các bit cờ kết quả đầu ra. */
@@ -133,6 +153,41 @@ typedef struct UnikeyConfigSnapshot {
     uint32_t generation;
     UnikeyConfig config;
 } UnikeyConfigSnapshot;
+
+/* 設定ストアの世代付き不透明ハンドルです。 */
+/* Handle trong suốt có thế hệ của kho cấu hình. */
+typedef struct UnikeyConfigStoreHandle {
+    uint64_t opaque;
+} UnikeyConfigStoreHandle;
+
+/* メニューの 1 エントリを表す固定長レイアウトです。 */
+/* Bố cục cố định biểu diễn một mục menu. */
+typedef struct UnikeyMenuSnapshotEntry {
+    uint32_t kind;
+    uint32_t owner;
+    uint32_t action_id;
+    uint32_t checked;
+    uint32_t enabled;
+    uint32_t parent_index;
+    uint32_t depth;
+    uint32_t shortcut_count;
+    uint32_t label_len;
+    uint8_t label[UNIKEY_MENU_LABEL_BYTES];
+    uint8_t shortcut_len[UNIKEY_MENU_SHORTCUT_TOKENS];
+    uint8_t shortcut_tokens[UNIKEY_MENU_SHORTCUT_TOKENS][UNIKEY_MENU_SHORTCUT_TOKEN_BYTES];
+} UnikeyMenuSnapshotEntry;
+
+/* 現在設定から構築したメニュー全体のスナップショットです。 */
+/* Ảnh chụp toàn bộ menu dựng từ cấu hình hiện tại. */
+typedef struct UnikeyMenuSnapshot {
+    uint32_t struct_size;
+    uint32_t abi_version;
+    uint32_t locale;
+    uint32_t platform;
+    uint32_t entry_count;
+    uint32_t truncated;
+    UnikeyMenuSnapshotEntry entries[UNIKEY_MENU_MAX_ENTRIES];
+} UnikeyMenuSnapshot;
 
 /* 不透明なセッションハンドルです。破棄後は STALE_HANDLE になります。 */
 /* Handle phiên không trong suốt. Sau khi hủy sẽ trả STALE_HANDLE. */
@@ -244,6 +299,59 @@ int32_t unikey_buffer_free(UnikeyBuffer *buffer);
 /* 解放せずにバッファ内容をゼロ化します。 */
 /* Zero hóa nội dung bộ đệm mà không giải phóng. */
 int32_t unikey_buffer_zeroize(UnikeyBuffer *buffer);
+
+/* 設定ストア C ABI のバージョンを返します。 */
+/* Trả về phiên bản C ABI của kho cấu hình. */
+uint32_t unikey_config_store_abi_version(void);
+
+/* 設定ストアを開き、検証済み設定を RAM に保持します。config_dir が NULL/0 なら OS 既定パスです。 */
+/* Mở kho cấu hình và giữ cấu hình đã xác thực trong RAM; NULL/0 dùng đường dẫn mặc định của OS. */
+int32_t unikey_config_store_open(const uint8_t *config_dir_utf8, size_t config_dir_len,
+                                 UnikeyConfigStoreHandle *out_handle, uint32_t *out_warning);
+
+/* 設定ストアを閉じ、IPC と監視を停止してハンドルを無効化します。 */
+/* Đóng kho cấu hình, dừng IPC và theo dõi rồi vô hiệu hóa handle. */
+int32_t unikey_config_store_close(UnikeyConfigStoreHandle handle);
+
+/* ディスクから再読み込みし、より新しい設定なら適用して changed に 1 を返します。 */
+/* Đọc lại từ đĩa, áp dụng nếu mới hơn và ghi 1 vào changed. */
+int32_t unikey_config_store_reload(UnikeyConfigStoreHandle handle, uint32_t *out_changed);
+
+/* RAM 上の現在設定スナップショットをコピーします。 */
+/* Sao chép ảnh chụp cấu hình hiện tại trong RAM. */
+int32_t unikey_config_store_snapshot(UnikeyConfigStoreHandle handle,
+                                     UnikeyConfigSnapshot *out_snapshot);
+
+/* 設定同期 IPC の待受を開始します。endpoint が NULL/0 なら既定エンドポイントです。 */
+/* Bắt đầu lắng nghe IPC đồng bộ cấu hình; NULL/0 dùng điểm cuối mặc định. */
+int32_t unikey_config_store_start_ipc(UnikeyConfigStoreHandle handle,
+                                      const uint8_t *endpoint_utf8, size_t endpoint_len);
+
+/* 設定同期 IPC の待受を停止します。 */
+/* Dừng lắng nghe IPC đồng bộ cấu hình. */
+int32_t unikey_config_store_stop_ipc(UnikeyConfigStoreHandle handle);
+
+/* ファイル監視フォールバックを開始します。 */
+/* Bắt đầu theo dõi tệp dự phòng. */
+int32_t unikey_config_store_start_watch(UnikeyConfigStoreHandle handle);
+
+/* ファイル監視フォールバックを停止します。 */
+/* Dừng theo dõi tệp dự phòng. */
+int32_t unikey_config_store_stop_watch(UnikeyConfigStoreHandle handle);
+
+/* メニュー C ABI のバージョンを返します。 */
+/* Trả về phiên bản C ABI của menu. */
+uint32_t unikey_menu_abi_version(void);
+
+/* ストアの現在設定からメニュースナップショットを書き出します。 */
+/* Ghi ảnh chụp menu từ cấu hình hiện tại của kho. */
+int32_t unikey_menu_snapshot(UnikeyConfigStoreHandle store, uint32_t platform,
+                             UnikeyMenuSnapshot *out_snapshot);
+
+/* メニュー操作を設定へ反映し、成功時の改訂番号を返します。 */
+/* Áp dụng thao tác menu vào cấu hình và trả về bản sửa đổi khi thành công. */
+int32_t unikey_menu_apply_action(UnikeyConfigStoreHandle store, uint32_t action_id,
+                                 uint32_t *out_revision);
 
 #ifdef __cplusplus
 }

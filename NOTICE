@@ -22,3 +22,24 @@ UniKey provenance and license decision (M0, approved 2026-12-17):
 Third-party runtime dependencies, when added, are recorded in Cargo.lock with
 their own licenses; their notices must be included in release packages when
 distributed.
+
+UI assets and third-party notices (ukeyrs-ui):
+
+- Inter font (`Inter-Variable.ttf`), pinned SHA-256
+  29160a80ff49ddcab2c97711247e08b1fab27a484a329ce8b813d820dc559031:
+  Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter),
+  licensed under the SIL Open Font License, Version 1.1. The full license text
+  is bundled at `src/ukeyrs/crates/ukeyrs-ui/assets/fonts/LICENSE-Inter.txt`.
+- Lucide icons (the 41 design icons under
+  `src/ukeyrs/crates/ukeyrs-ui/assets/icons/`): ISC License, Copyright (c)
+  2026 Lucide Icons and Contributors; icons derived from Feather are Copyright
+  (c) 2013-present Cole Bemis under the MIT License. Stroke width is adjusted
+  to 1.8 px to match the product design. Additional fallback component icons
+  come from `gpui-kit-assets`, which carries the same Lucide attribution.
+- GPUI Kit 1.0.0, GPUI Kit Assets 1.0.0 and GPUI Component 1.0.0
+  (https://gpui-kit.com, https://github.com/longbridge/gpui-kit): Apache-2.0.
+  Their default component icon bundle is used as fallback by `AppAssets`.
+- UKeyRs brand mark ("Ư" tile) and app icon: original composition using the
+  pinned Inter Bold glyph outline under SIL OFL 1.1; distributed under the
+  project's MIT License. Vector assets are generated so the mark does not
+  depend on fonts available on the host OS.
