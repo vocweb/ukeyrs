@@ -65,3 +65,99 @@ jobs:
       - name: Verify lockfile unchanged
         working-directory: .
         run: git diff --exit-code -- src/ukeyrs/Cargo.lock
+
+  m1-ffi-abi:
+    name: M1 FFI ABI (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install pinned Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.1"
+          components: rustfmt, clippy
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src/ukeyrs -> target
+
+      - name: Verify toolchain pin
+        run: rustc --version && cargo --version
+
+      - name: Build C ABI harness and run FFI tests
+        run: |
+          cargo test -p unikey-ffi --locked
+          cargo build -p unikey-ffi --release --locked
+
+  m1-golden-bench:
+    name: M1 golden and bench (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install pinned Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.1"
+          components: rustfmt, clippy
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src/ukeyrs -> target
+
+      - name: Verify toolchain pin
+        run: rustc --version && cargo --version
+
+      - name: Test corpus loader and two-set report
+        run: cargo test -p unikey-testkit --locked
+
+      - name: Run golden corpus report
+        run: cargo run --release --locked -p unikey-testkit --bin golden -- --fixtures crates/unikey-core/tests/fixtures --out target/evidence/m1/golden.json
+
+      - name: Run release benchmark and allocation report
+        run: cargo run --release --locked -p unikey-testkit --bin bench -- --out target/evidence/m1/bench.json
+
+  m1-fuzz-smoke:
+    name: M1 fuzz smoke (ubuntu-latest)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install nightly toolchain for cargo-fuzz
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly-2026-11-29
+
+      - name: Install fuzz system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang llvm
+
+      - name: Install cargo-fuzz
+        working-directory: .
+        run: cargo install cargo-fuzz --version 0.13.2 --locked
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src/ukeyrs/fuzz -> target
+
+      - name: Run core_session and ffi_session smoke
+        working-directory: src/ukeyrs/fuzz
+        run: |
+          cargo fuzz run core_session -- -runs=10000
+          cargo fuzz run ffi_session -- -runs=10000
