@@ -19,5 +19,6 @@ UniKey provenance and license decision (M0, approved 2026-12-17):
   license, record the source, license and required notices here and update the
   distribution checklist before merging.
 
-Third-party runtime dependencies are listed in Cargo.lock with their own
-licenses; their notices must be included in release packages when distributed.
+Third-party runtime dependencies, when added, are recorded in Cargo.lock with
+their own licenses; their notices must be included in release packages when
+distributed.

@@ -6,7 +6,7 @@ Rust workspace for the UKeyRs input engine, C ABI and platform bridges. All proj
 
 - `rust-toolchain.toml` pins stable Rust `1.100.1` with `rustfmt` and `clippy`.
 - `cargo-fuzz` needs nightly. Nightly is not installed or used in M0; M1 phase 5 will pin it separately in `fuzz/rust-toolchain.toml` with explicit approval, leaving the workspace stable.
-- `Cargo.lock` is kept in the repository and must be committed with the workspace. CI and local verification use `--locked`.
+- `Cargo.lock` is committed in the repository. CI and local verification use `--locked`.
 - Critical dependencies are pinned to exact versions. GPUI Kit `1.0.0` pulls `gpui-pre 0.3.16` (`gpui 0.3.0`) and `rust-i18n 4.2.4` is pinned separately when UI crates are added.
 - The workspace uses `members = ["crates/*"]` so bridge plans can add crates without editing the root manifest. Only one owner may edit `src/ukeyrs/Cargo.toml` at a time.
 
