@@ -11,6 +11,10 @@ crate-type = ["rlib", "staticlib", "cdylib"]
 
 [dependencies]
 unikey-core.workspace = true
+zeroize.workspace = true
+
+[build-dependencies]
+cc = "=1.2.53"
 
 [lints]
 workspace = true

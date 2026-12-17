@@ -65,6 +65,7 @@ id_ed25519
 /out/
 /coverage/
 **/fuzz/artifacts/
+/src/ukeyrs/fuzz/target/
 **/__pycache__/
 .pytest_cache/
 .venv/

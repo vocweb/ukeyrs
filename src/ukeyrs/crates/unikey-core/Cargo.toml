@@ -9,5 +9,11 @@ repository.workspace = true
 [lib]
 crate-type = ["rlib", "staticlib", "cdylib"]
 
+[dependencies]
+zeroize.workspace = true
+
+[dev-dependencies]
+unikey-testkit = { path = "../unikey-testkit" }
+
 [lints]
 workspace = true

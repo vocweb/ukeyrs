@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
+exclude = ["fuzz"]
 
 [workspace.package]
 version = "0.1.0"
@@ -11,6 +12,7 @@ repository = "https://github.com/vocweb/ukeyrs"
 
 [workspace.dependencies]
 unikey-core = { path = "crates/unikey-core" }
+zeroize = { version = "=1.9.2", default-features = false }
 
 [workspace.lints.rust]
 missing_docs = "warn"

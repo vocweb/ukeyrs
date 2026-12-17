@@ -5,7 +5,7 @@ Rust workspace for the UKeyRs input engine, C ABI and platform bridges. All proj
 ## Toolchain and dependencies
 
 - `rust-toolchain.toml` pins stable Rust `1.100.1` with `rustfmt` and `clippy`.
-- `cargo-fuzz` needs nightly. Nightly is not installed or used in M0; M1 phase 5 will pin it separately in `fuzz/rust-toolchain.toml` with explicit approval, leaving the workspace stable.
+- `cargo-fuzz` needs nightly. The workspace stays on stable `1.100.1`; `fuzz/rust-toolchain.toml` pins `nightly-2026-11-29` separately for the fuzz crate only.
 - `Cargo.lock` is committed in the repository. CI and local verification use `--locked`.
 - Critical dependencies are pinned to exact versions. GPUI Kit `1.0.0` pulls `gpui-pre 0.3.16` (`gpui 0.3.0`) and `rust-i18n 4.2.4` is pinned separately when UI crates are added.
 - The workspace uses `members = ["crates/*"]` so bridge plans can add crates without editing the root manifest. Only one owner may edit `src/ukeyrs/Cargo.toml` at a time.
@@ -16,6 +16,7 @@ Rust workspace for the UKeyRs input engine, C ABI and platform bridges. All proj
 |---|---|
 | `crates/unikey-core` | Pure Rust engine, `#![forbid(unsafe_code)]` |
 | `crates/unikey-ffi` | C ABI surface, the only crate allowed to use `unsafe` for FFI |
+| `crates/unikey-testkit` | Corpus loader/runner and M1 `golden`/`bench` binaries |
 
 ## Commands
 
@@ -26,6 +27,11 @@ cargo fmt --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 cargo build --workspace --locked
+
+# M1 exact-corpus report, release latency/allocation report, and fuzz smoke
+cargo run --release --locked -p unikey-testkit --bin golden -- --fixtures crates/unikey-core/tests/fixtures --out target/evidence/m1/golden.json
+cargo run --release --locked -p unikey-testkit --bin bench -- --out target/evidence/m1/bench.json
+(cd fuzz && cargo fuzz run core_session -- -runs=10000 && cargo fuzz run ffi_session -- -runs=10000)
 ```
 
 ## GPUI Kit 1.0.0 system requirements

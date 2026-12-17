@@ -1,0 +1,28 @@
+[package]
+name = "unikey-fuzz"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "=0.4.13"
+unikey-core = { path = "../crates/unikey-core" }
+unikey-ffi = { path = "../crates/unikey-ffi" }
+
+[[bin]]
+name = "core_session"
+path = "fuzz_targets/core_session.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ffi_session"
+path = "fuzz_targets/ffi_session.rs"
+test = false
+doc = false
+bench = false
