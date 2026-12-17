@@ -1,0 +1,6 @@
+playwright==1.57.0
+greenlet==3.3.0
+pyee==13.0.0
+typing_extensions==4.13.2
+# 日本語: Playwright 1.57.0 が使う Chromium ビルドです。
+# Tiếng Việt: Bản dựng Chromium dùng bởi Playwright 1.57.0: chromium-1200 (143.0.7499.4).

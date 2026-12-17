@@ -1,0 +1,23 @@
+UKeyRs
+Copyright (c) 2026 Tien Chu
+
+This repository is licensed under the MIT License. See LICENSE.
+
+UniKey provenance and license decision (M0, approved 2026-12-17):
+
+- UKeyRs uses a clean-room implementation of the Vietnamese input rules from
+  the project specifications and acceptance matrix. No UniKey, X-UniKey or
+  fcitx5-unikey source code or data tables are copied into this repository.
+- UniKey was created by Pham Kim Long. Reference versions audited during M0:
+  X-UniKey 1.0.4 (mirror commit 880406e6f9ff5751d5e5c47ecc9cfd535ab0aad7) and
+  fcitx5-unikey (commit e1bd21c2a7990bcb6ace8fd459b2445c2ba53e10). The upstream
+  engine files carry LGPL-2.0-or-later or GPL-2.0-or-later notices.
+- A pinned UniKey reference binary may be used only as a behavioral oracle to
+  produce expected test outputs. All product code remains an independent MIT
+  implementation.
+- If a future contribution needs third-party code or data under another
+  license, record the source, license and required notices here and update the
+  distribution checklist before merging.
+
+Third-party runtime dependencies are listed in Cargo.lock with their own
+licenses; their notices must be included in release packages when distributed.

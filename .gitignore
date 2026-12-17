@@ -1,0 +1,75 @@
+# Tài liệu nội bộ, thiết kế và kế hoạch không đưa lên mã nguồn công khai
+# 公開リポジトリに含めない内部資料・設計・計画
+/docs/project/
+/docs/prompt/
+/docs/design/
+/plans/
+/outputs/
+/AGENTS.md
+
+# Cấu hình công cụ agent và trình soạn cục bộ
+# ローカルのエージェント設定とエディタ設定
+/.omp/
+/.claude/
+/.codex/
+/.lavish/
+/.idea/
+/.vscode/
+/.zed/
+.DS_Store
+._*
+**/.DS_Store
+**/._*
+*.swp
+*.swo
+*~
+
+# Thông tin bí mật, chứng chỉ và giá trị môi trường cục bộ
+# 秘密情報・証明書・ローカル環境変数
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.p8
+*.p7b
+*.p7s
+*.cer
+*.crt
+*.der
+*.jks
+*.keystore
+*.mobileprovision
+*.provisionprofile
+*.sig
+*.asc
+*.gpg
+*.keychain*
+id_rsa
+id_ed25519
+*credentials*
+*secrets*
+*.local
+*.local.*
+.cargo/credentials*
+
+
+# Thư mục build, đóng gói, kiểm thử và nhật ký sinh ra
+# ビルド・パッケージ・テスト・ログの生成物
+/target/
+/src/ukeyrs/target/
+/dist/
+/build/
+/out/
+/coverage/
+**/fuzz/artifacts/
+**/__pycache__/
+.pytest_cache/
+.venv/
+venv/
+node_modules/
+*.log
+*.tmp
+*.bak
