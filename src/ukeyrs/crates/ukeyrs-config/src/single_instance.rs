@@ -4,6 +4,7 @@
 use std::fs;
 use std::io;
 use std::path::PathBuf;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 
@@ -41,10 +42,34 @@ impl SingleInstance {
     /// 既存インスタンスへウィンドウを前面へ出すシグナルを送ります。
     /// Gửi tín hiệu yêu cầu phiên bản đang chạy đưa cửa sổ lên trước.
     pub fn signal_existing(paths: &ConfigPaths) -> io::Result<()> {
+        Self::signal_existing_target(paths, "main")
+    }
+
+    /// 既存インスタンスへ開く対象を指定したシグナルを送ります。
+    /// Gửi tín hiệu chỉ định cửa sổ cần mở tới phiên bản đang chạy.
+    pub fn signal_existing_target(paths: &ConfigPaths, target: &str) -> io::Result<()> {
+        if target.is_empty()
+            || target.len() > 32
+            || !target
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "invalid activation target",
+            ));
+        }
         paths.ensure_dir()?;
         let signal = paths.config_dir().join(ACTIVATE_SIGNAL_FILE);
         let temporary = activate_temp_path(paths);
-        if let Err(error) = fs::write(&temporary, format!("{}\n", std::process::id())) {
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|duration| duration.as_nanos())
+            .unwrap_or(0);
+        if let Err(error) = fs::write(
+            &temporary,
+            format!("{target}\n{}-{nonce}\n", std::process::id()),
+        ) {
             let _ = fs::remove_file(&temporary);
             return Err(error);
         }
@@ -61,10 +86,24 @@ impl SingleInstance {
     where
         F: Fn() + Send + 'static,
     {
+        Self::watch_activation_with_target(paths, move |_target| on_activate())
+    }
+
+    /// シグナルファイルの変更を監視し、対象文字列をコールバックへ渡します。
+    /// Theo dõi thay đổi tệp tín hiệu và truyền chuỗi đích tới callback.
+    pub fn watch_activation_with_target<F>(
+        paths: &ConfigPaths,
+        on_target: F,
+    ) -> io::Result<ActivationWatch>
+    where
+        F: Fn(Option<String>) + Send + 'static,
+    {
         paths.ensure_dir()?;
         let watch_dir = paths.config_dir().to_path_buf();
         let watched_dir = watch_dir.clone();
         let signal_name = ACTIVATE_SIGNAL_FILE.to_string();
+        let signal_path = paths.config_dir().join(ACTIVATE_SIGNAL_FILE);
+        let mut last_content = String::new();
         let mut watcher =
             notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
                 let Ok(event) = event else {
@@ -80,7 +119,18 @@ impl SingleInstance {
                             || path == &watched_dir
                     });
                 if matches_signal {
-                    on_activate();
+                    let content = fs::read_to_string(&signal_path).unwrap_or_default();
+                    if content.is_empty() || content == last_content {
+                        return;
+                    }
+                    last_content = content.clone();
+                    let target = content
+                        .lines()
+                        .next()
+                        .map(str::trim)
+                        .filter(|text| !text.is_empty())
+                        .map(str::to_string);
+                    on_target(target);
                 }
             })
             .map_err(io::Error::other)?;

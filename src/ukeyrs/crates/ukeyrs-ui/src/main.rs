@@ -18,10 +18,15 @@ fn main() {
             std::process::exit(1);
         }
     };
+    let startup_target = windows::StartupTarget::parse_args(std::env::args().skip(1));
     let mut instance_guard = match SingleInstance::try_acquire(&paths) {
         Ok(Some(guard)) => Some(guard),
         Ok(None) => {
-            let _ = SingleInstance::signal_existing(&paths);
+            if let Some(target) = startup_target {
+                let _ = SingleInstance::signal_existing_target(&paths, target.as_str());
+            } else {
+                let _ = SingleInstance::signal_existing(&paths);
+            }
             return;
         }
         Err(_) => {
@@ -53,6 +58,10 @@ fn main() {
             if ukeyrs_ui::capture::apply_driver_fixture(cx) {
                 return;
             }
-            app::open_initial_window(cx);
+            if let Some(target) = startup_target {
+                windows::open_startup_target(cx, target);
+            } else {
+                app::open_initial_window(cx);
+            }
         });
 }

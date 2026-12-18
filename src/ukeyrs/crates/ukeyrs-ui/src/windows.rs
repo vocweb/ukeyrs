@@ -10,8 +10,9 @@ use gpui_kit::{
 };
 use ukeyrs_config::SingleInstance;
 
-use crate::app::{AppState, AppWindow, state, state_mut};
+use crate::app::{self, AppState, AppWindow, state, state_mut};
 use crate::i18n;
+use crate::routes::SettingsSection;
 use crate::tokens::WindowPreset;
 
 /// GPUI アプリが管理するウィンドウ種別。
@@ -57,6 +58,80 @@ impl WindowKind {
             Self::Onboarding => "onboarding.title",
             Self::Settings => "settings.title",
         }
+    }
+}
+
+/// コマンドラインから指定された起動対象です。
+/// Đích khởi động được chỉ định từ dòng lệnh.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StartupTarget {
+    /// 操作パネル。
+    /// Bảng điều khiển.
+    Main,
+    /// 設定ウィンドウ。
+    /// Cửa sổ cài đặt.
+    Settings,
+    /// アプリ情報。
+    /// Thông tin ứng dụng.
+    About,
+}
+
+impl StartupTarget {
+    /// シグナルファイルへ書く安定文字列を返します。
+    /// Trả chuỗi ổn định ghi vào tệp tín hiệu.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Main => "main",
+            Self::Settings => "settings",
+            Self::About => "about",
+        }
+    }
+
+    /// 文字列から起動対象へ変換します。
+    /// Chuyển chuỗi thành đích khởi động.
+    #[must_use]
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "main" => Some(Self::Main),
+            "settings" => Some(Self::Settings),
+            "about" => Some(Self::About),
+            _ => None,
+        }
+    }
+
+    /// コマンドライン引数から `--open <target>` を解析します。
+    /// Phân tích `--open <target>` từ tham số dòng lệnh.
+    pub fn parse_args<I>(args: I) -> Option<Self>
+    where
+        I: IntoIterator<Item = String>,
+    {
+        let mut args = args.into_iter();
+        while let Some(arg) = args.next() {
+            if arg == "--open" {
+                return args.next().and_then(|value| Self::parse(&value));
+            }
+        }
+        None
+    }
+}
+
+/// 起動対象のウィンドウを開くか前面へ出します。
+/// Mở hoặc đưa cửa sổ đích khởi động lên trước.
+pub fn open_startup_target(cx: &mut App, target: StartupTarget) {
+    match target {
+        StartupTarget::Main => activate_main_window(cx),
+        StartupTarget::Settings => app::open_settings(cx, SettingsSection::General),
+        StartupTarget::About => app::open_settings(cx, SettingsSection::About),
+    }
+}
+
+/// 既存インスタンスへの起動シグナルを処理します。
+/// Xử lý tín hiệu khởi động gửi tới phiên bản đang chạy.
+pub fn handle_activation_target(cx: &mut App, target: Option<&str>) {
+    match target.and_then(StartupTarget::parse) {
+        Some(target) => open_startup_target(cx, target),
+        None => activate_main_window(cx),
     }
 }
 
@@ -155,9 +230,9 @@ pub fn activate_main_window(cx: &mut App) {
 /// Theo dõi tín hiệu từ tiến trình thứ hai để đưa cửa sổ chính lên trước.
 pub fn watch_instance_activation(cx: &mut App) {
     let paths = state(cx).paths.clone();
-    let (sender, receiver) = mpsc::channel::<()>();
-    let watch = match SingleInstance::watch_activation(&paths, move || {
-        let _ = sender.send(());
+    let (sender, receiver) = mpsc::channel::<Option<String>>();
+    let watch = match SingleInstance::watch_activation_with_target(&paths, move |target| {
+        let _ = sender.send(target);
     }) {
         Ok(watch) => watch,
         Err(_) => return,
@@ -165,8 +240,8 @@ pub fn watch_instance_activation(cx: &mut App) {
     state_mut(cx).set_activation_watch(watch);
     cx.spawn(async move |cx| {
         loop {
-            while receiver.try_recv().is_ok() {
-                cx.update(activate_main_window);
+            while let Ok(target) = receiver.try_recv() {
+                cx.update(|cx| handle_activation_target(cx, target.as_deref()));
             }
             cx.background_executor()
                 .timer(Duration::from_millis(120))

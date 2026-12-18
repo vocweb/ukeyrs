@@ -92,3 +92,33 @@ fn second_process_signals_first_and_exits() {
         .recv_timeout(Duration::from_secs(10))
         .expect("first instance received activation signal from second process");
 }
+
+#[test]
+fn signal_target_delivers_validated_target_and_rejects_invalid() {
+    let dir = tempfile::tempdir().unwrap();
+    let paths = paths_for(dir.path());
+    let _guard = SingleInstance::try_acquire(&paths).unwrap().unwrap();
+    let (sender, receiver) = mpsc::channel::<Option<String>>();
+    let watch = SingleInstance::watch_activation_with_target(&paths, move |target| {
+        let _ = sender.send(target);
+    })
+    .expect("watch target");
+
+    SingleInstance::signal_existing_target(&paths, "settings").expect("signal settings");
+    assert_eq!(
+        receiver
+            .recv_timeout(Duration::from_secs(5))
+            .expect("target"),
+        Some("settings".to_string())
+    );
+    SingleInstance::signal_existing(&paths).expect("signal default");
+    assert_eq!(
+        receiver
+            .recv_timeout(Duration::from_secs(5))
+            .expect("default target"),
+        Some("main".to_string())
+    );
+    let invalid = SingleInstance::signal_existing_target(&paths, "../bad");
+    assert!(invalid.is_err());
+    drop(watch);
+}
