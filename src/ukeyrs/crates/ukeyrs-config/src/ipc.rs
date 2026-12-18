@@ -598,8 +598,8 @@ mod windows_ipc {
     };
     use windows_sys::Win32::Security::{PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES};
     use windows_sys::Win32::Storage::FileSystem::{
-        CreateFileW, FILE_ATTRIBUTE_NORMAL, FILE_FLAG_FIRST_PIPE_INSTANCE, OPEN_EXISTING,
-        PIPE_ACCESS_DUPLEX, ReadFile, WriteFile,
+        CreateFileW, FILE_ATTRIBUTE_NORMAL, FILE_FLAG_FIRST_PIPE_INSTANCE, FlushFileBuffers,
+        OPEN_EXISTING, PIPE_ACCESS_DUPLEX, ReadFile, WriteFile,
     };
     use windows_sys::Win32::System::Pipes::{
         ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, PIPE_READMODE_BYTE,
@@ -779,6 +779,11 @@ mod windows_ipc {
             };
             if let Ok(frame) = encode_frame(&response) {
                 let _ = write_all_handle(pipe, &frame);
+                // 切断前にクライアントが応答を読み終えるまで待ちます。
+                // Chờ máy khách đọc xong phản hồi trước khi ngắt kết nối.
+                // 安全性: 有効なパイプハンドルで応答の読み取り完了を待ちます。
+                // An toàn: Chờ đọc hết phản hồi trên handle pipe hợp lệ.
+                let _ = unsafe { FlushFileBuffers(pipe) };
             }
             // 安全性: 有効なハンドルを切断して閉じ、次のインスタンスを作ります。
             // An toàn: Ngắt và đóng handle hợp lệ rồi tạo instance kế tiếp.
