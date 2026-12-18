@@ -15,8 +15,44 @@ sw_vers
 uname -m
 
 echo "== bundle =="
-plutil -lint "$BUNDLE/Contents/Info.plist"
-plutil -p "$BUNDLE/Contents/Info.plist" | grep -E 'CFBundleIdentifier|CFBundleShortVersionString|InputMethodConnectionName|InputMethodServerControllerClass|TISInputSourceID|LSUIElement|tsInputMethodIconFileKey'
+PLIST="$BUNDLE/Contents/Info.plist"
+plutil -lint "$PLIST"
+plutil -p "$PLIST" | grep -E 'CFBundleIdentifier|CFBundleShortVersionString|InputMethodConnectionName|InputMethodServerControllerClass|TISInputSourceID|LSUIElement|tsInputMethodIconFileKey'
+
+assert_plist_string() {
+    local keypath="$1"
+    local expected="$2"
+    local actual
+    actual="$(plutil -extract "$keypath" raw -o - "$PLIST" 2>/dev/null)" || {
+        echo "missing plist key: $keypath" >&2
+        exit 1
+    }
+    if [[ "$actual" != "$expected" ]]; then
+        echo "unexpected $keypath: got '$actual', expected '$expected'" >&2
+        exit 1
+    fi
+}
+
+assert_plist_string CFBundleIdentifier "com.vocweb.ukeyrs"
+assert_plist_string InputMethodConnectionName "com.vocweb.ukeyrs_Connection"
+assert_plist_string InputMethodServerControllerClass "UKeyRsInputController"
+assert_plist_string TISInputSourceID "com.vocweb.ukeyrs"
+assert_plist_string LSUIElement "true"
+MODE_ID="$(/usr/libexec/PlistBuddy -c 'Print :ComponentInputModeDict:tsInputModeListKey:com.vocweb.ukeyrs.vietnamese:TISInputSourceID' "$PLIST" 2>/dev/null)" || {
+    echo "missing UKeyRs input mode in ComponentInputModeDict" >&2
+    exit 1
+}
+if [[ "$MODE_ID" != "com.vocweb.ukeyrs.vietnamese" ]]; then
+    echo "unexpected input mode ID: '$MODE_ID'" >&2
+    exit 1
+fi
+for icon in UKeyRsTemplate.tiff UKeyRsTemplate@2x.tiff UKeyRsV.tiff UKeyRsV@2x.tiff UKeyRsE.tiff UKeyRsE@2x.tiff; do
+    test -f "$BUNDLE/Contents/Resources/$icon" || {
+        echo "missing icon resource: $icon" >&2
+        exit 1
+    }
+done
+
 test -x "$BUNDLE/Contents/MacOS/UKeyRs"
 file "$BUNDLE/Contents/MacOS/UKeyRs"
 echo "panel helper:"
@@ -25,7 +61,8 @@ if [[ -d "$BUNDLE/Contents/Resources/UKeyRsPanel.app" ]]; then
     test -x "$BUNDLE/Contents/Resources/UKeyRsPanel.app/Contents/MacOS/ukeyrs"
     echo "present"
 else
-    echo "missing"
+    echo "missing panel helper" >&2
+    exit 1
 fi
 
 echo "== signature =="
