@@ -2,12 +2,16 @@
 //! Kênh IPC có bản sửa đổi truyền thay đổi cấu hình tới cầu nối (bắt buộc ACK).
 
 use std::fmt;
-use std::io::{self, Read, Write};
+use std::io;
+#[cfg(unix)]
+use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
-use std::time::{Duration, Instant};
+use std::time::Duration;
+#[cfg(unix)]
+use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
 
@@ -280,6 +284,7 @@ fn encode_frame(payload: &[u8]) -> Result<Vec<u8>, IpcError> {
     Ok(frame)
 }
 
+#[cfg(unix)]
 fn write_frame<W: Write>(writer: &mut W, payload: &[u8]) -> Result<(), IpcError> {
     let frame = encode_frame(payload)?;
     writer.write_all(&frame)?;
@@ -287,6 +292,7 @@ fn write_frame<W: Write>(writer: &mut W, payload: &[u8]) -> Result<(), IpcError>
     Ok(())
 }
 
+#[cfg(unix)]
 fn read_frame<R: Read>(reader: &mut R) -> Result<Vec<u8>, IpcError> {
     let mut length_bytes = [0_u8; 4];
     reader.read_exact(&mut length_bytes).map_err(IpcError::Io)?;
@@ -569,8 +575,8 @@ mod windows_ipc {
     use std::os::windows::ffi::OsStrExt as _;
 
     use windows_sys::Win32::Foundation::{
-        CloseHandle, ERROR_FILE_NOT_FOUND, ERROR_PIPE_BUSY, ERROR_PIPE_CONNECTED, GENERIC_READ,
-        GENERIC_WRITE, GetLastError, HANDLE, INVALID_HANDLE_VALUE, LocalFree,
+        CloseHandle, ERROR_PIPE_BUSY, ERROR_PIPE_CONNECTED, GENERIC_READ, GENERIC_WRITE,
+        GetLastError, HANDLE, INVALID_HANDLE_VALUE, LocalFree,
     };
     use windows_sys::Win32::Security::Authorization::{
         ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1,
@@ -824,8 +830,6 @@ mod windows_ipc {
                 unsafe {
                     WaitNamedPipeW(name_w.as_ptr(), remaining.max(1));
                 }
-            } else if error == ERROR_FILE_NOT_FOUND || error == 2 {
-                std::thread::sleep(std::time::Duration::from_millis(10));
             } else {
                 std::thread::sleep(std::time::Duration::from_millis(10));
             }
