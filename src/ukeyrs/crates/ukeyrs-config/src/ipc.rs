@@ -377,6 +377,21 @@ impl ConfigIpcServer {
 
     fn stop_threads(&mut self) {
         self.stop.store(true, Ordering::SeqCst);
+        #[cfg(windows)]
+        {
+            let deadline = std::time::Instant::now() + Duration::from_secs(2);
+            loop {
+                let finished = self
+                    .join
+                    .as_ref()
+                    .is_none_or(std::thread::JoinHandle::is_finished);
+                if finished || std::time::Instant::now() >= deadline {
+                    break;
+                }
+                windows_ipc::wake_server(&self.endpoint);
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        }
         if let Some(join) = self.join.take() {
             let _ = join.join();
         }
@@ -787,6 +802,28 @@ mod windows_ipc {
         let mut payload = vec![0_u8; length];
         read_exact_handle(pipe, &mut payload).map_err(|_| RejectCode::Malformed)?;
         Ok(payload)
+    }
+
+    pub(super) fn wake_server(endpoint: &IpcEndpoint) {
+        let name_w = wide(endpoint.as_str());
+        // 停止済みの ConnectNamedPipe を起こすためだけに接続して即座に閉じます。
+        // Chỉ kết nối rồi đóng ngay để đánh thức ConnectNamedPipe khi dừng máy chủ.
+        // 安全性: 名前は NUL 終端済みで、待機中のパイプへの接続を試みます。
+        // An toàn: Tên đã kết thúc NUL và thử kết nối tới pipe đang chờ.
+        let handle = unsafe {
+            CreateFileW(
+                name_w.as_ptr(),
+                GENERIC_READ | GENERIC_WRITE,
+                0,
+                std::ptr::null(),
+                OPEN_EXISTING,
+                FILE_ATTRIBUTE_NORMAL,
+                std::ptr::null_mut(),
+            )
+        };
+        if handle != INVALID_HANDLE_VALUE {
+            close_handle(handle);
+        }
     }
 
     pub(super) fn notify(
