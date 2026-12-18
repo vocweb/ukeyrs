@@ -1,14 +1,17 @@
 //! IPC 通知・ACK・競合・多プロセス同期のテストです。
 //! Kiểm thử thông báo IPC, ACK, tranh chấp và đồng bộ đa tiến trình.
 
+#[cfg(unix)]
 use std::io::{Read, Write};
 use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 
+#[cfg(unix)]
+use ukeyrs_config::MAX_MESSAGE_BYTES;
 use ukeyrs_config::{
     AppConfig, ConfigChannel, ConfigIpcClient, ConfigIpcServer, ConfigPaths, ConfigStore,
-    IpcEndpoint, IpcError, MAX_MESSAGE_BYTES, MacroEntry, RejectCode, ToneStyle, TypingMethod,
+    IpcEndpoint, IpcError, MacroEntry, RejectCode, ToneStyle, TypingMethod,
 };
 
 fn endpoint_for(dir: &std::path::Path) -> IpcEndpoint {

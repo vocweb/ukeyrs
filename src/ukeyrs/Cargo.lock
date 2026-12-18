@@ -7494,6 +7494,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "ukeyrs-macos-ime"
+version = "0.1.0"
+dependencies = [
+ "cc",
+ "tempfile",
+ "ukeyrs-config",
+ "ukeyrs-platform",
+ "unikey-ffi",
+]
+
+[[package]]
 name = "ukeyrs-platform"
 version = "0.1.0"
 dependencies = [

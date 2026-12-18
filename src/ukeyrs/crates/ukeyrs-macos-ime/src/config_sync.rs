@@ -1,0 +1,199 @@
+//! 設定スナップショットを RAM に保持し、IPC 改訂番号と監視フォールバックを扱います。
+//! Giữ ảnh chụp cấu hình trong RAM, xử lý bản sửa đổi IPC và theo dõi dự phòng.
+
+use std::sync::Arc;
+
+use ukeyrs_config::{
+    AppConfig, ConfigChannel, ConfigError, ConfigIpcServer, ConfigPaths, ConfigStore,
+    ConfigWarning, ConfigWatch, IpcError, RejectCode, RevisionGate,
+};
+
+use crate::BridgeError;
+
+/// 設定同期の起動オプションです。
+/// Tùy chọn khởi động đồng bộ cấu hình.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ConfigSyncOptions {
+    /// IPC サーバーを待ち受けるか。
+    /// Có lắng nghe máy chủ IPC hay không.
+    pub start_ipc: bool,
+    /// ファイル監視フォールバックを開始するか。
+    /// Có bắt đầu theo dõi tệp dự phòng hay không.
+    pub start_watch: bool,
+}
+
+impl Default for ConfigSyncOptions {
+    fn default() -> Self {
+        Self {
+            start_ipc: true,
+            start_watch: true,
+        }
+    }
+}
+
+/// 設定ストア・RAM チャネル・IPC・監視をまとめた実行時状態です。
+/// Trạng thái chạy gồm kho cấu hình, kênh RAM, IPC và theo dõi.
+pub struct ConfigRuntime {
+    store: ConfigStore,
+    channel: Arc<ConfigChannel>,
+    ipc: Option<ConfigIpcServer>,
+    watch: Option<ConfigWatch>,
+    cached: AppConfig,
+}
+
+impl ConfigRuntime {
+    /// 設定を読み込み、IPC と監視フォールバックを開始します。
+    /// Đọc cấu hình, bắt đầu IPC và theo dõi dự phòng.
+    pub fn open(paths: ConfigPaths, options: ConfigSyncOptions) -> Result<Self, BridgeError> {
+        let store = ConfigStore::new(paths.clone());
+        let outcome = store.load()?;
+        let cached = outcome.config;
+        let channel = Arc::new(ConfigChannel::new(cached.clone()));
+        let mut ipc = None;
+        if options.start_ipc {
+            match ConfigIpcServer::start(paths.ipc_endpoint(), Arc::clone(&channel)) {
+                Ok(server) => ipc = Some(server),
+                // 既に別プロセスがサーバーの場合は監視フォールバックで追従します。
+                // Nếu tiến trình khác đã làm máy chủ thì theo dõi tệp dự phòng để bắt kịp.
+                Err(IpcError::AlreadyRunning) => {}
+                Err(error) => return Err(BridgeError::Ipc(error)),
+            }
+        }
+        let mut watch = None;
+        if options.start_watch {
+            let gate = Arc::new(RevisionGate::new(cached.revision));
+            let watch_channel = Arc::clone(&channel);
+            // 監視はフォールバック経路であり、利用できなくても IPC で同期を継続します。
+            // Theo dõi chỉ là đường dự phòng; không dùng được vẫn tiếp tục đồng bộ qua IPC.
+            if let Ok(handle) = ConfigWatch::start(store.clone(), gate, move |outcome| {
+                let recovered = matches!(
+                    outcome.warning,
+                    Some(ConfigWarning::CorruptFileQuarantined { .. })
+                );
+                if recovered {
+                    let _ = watch_channel.apply_recovered(&outcome.config);
+                } else {
+                    let _ = watch_channel.apply(&outcome.config);
+                }
+            }) {
+                watch = Some(handle);
+            }
+        }
+        Ok(Self {
+            store,
+            channel,
+            ipc,
+            watch,
+            cached,
+        })
+    }
+
+    /// RAM 上の最新設定を返します。改訂番号が変わった時だけスナップショットを複製します。
+    /// Trả cấu hình mới nhất trong RAM; chỉ sao chép ảnh chụp khi bản sửa đổi đổi.
+    pub fn refresh(&mut self) -> bool {
+        let revision = self.channel.revision();
+        if revision == self.cached.revision {
+            return false;
+        }
+        let snapshot = self.channel.snapshot();
+        if snapshot.revision == self.cached.revision {
+            return false;
+        }
+        self.cached = snapshot;
+        true
+    }
+
+    /// 現在キャッシュ済みの設定を返します。
+    /// Trả cấu hình đang cache.
+    #[must_use]
+    pub fn current(&self) -> &AppConfig {
+        &self.cached
+    }
+
+    /// RAM チャネルの改訂番号を返します。
+    /// Trả bản sửa đổi của kênh RAM.
+    #[must_use]
+    pub fn channel_revision(&self) -> u64 {
+        self.channel.revision()
+    }
+
+    /// ローカル設定変更を原子的に保存し、RAM チャネルとキャッシュへ反映します。
+    /// Ghi nguyên tử thay đổi cấu hình cục bộ rồi áp dụng vào kênh RAM và cache.
+    pub fn update_config<F>(&mut self, mut mutate: F) -> Result<AppConfig, BridgeError>
+    where
+        F: FnMut(&mut AppConfig),
+    {
+        self.refresh();
+        let mut last_error = None;
+        for _ in 0..3 {
+            let base_revision = self.cached.revision;
+            match self.store.update(base_revision, |config| {
+                mutate(config);
+                Ok(())
+            }) {
+                Ok(updated) => {
+                    if let Err(code) = self.channel.apply_recovered(&updated) {
+                        return Err(BridgeError::ConfigRejected(code));
+                    }
+                    self.cached = updated.clone();
+                    return Ok(updated);
+                }
+                Err(ConfigError::RevisionConflict { .. }) => {
+                    let error = ConfigError::RevisionConflict {
+                        expected: base_revision,
+                        actual: self.store.load().map(|o| o.config.revision).unwrap_or(0),
+                    };
+                    self.reload_from_store()?;
+                    last_error = Some(error);
+                }
+                Err(error) => return Err(BridgeError::Config(error)),
+            }
+        }
+        Err(BridgeError::Config(
+            last_error.unwrap_or(ConfigError::RevisionOverflow),
+        ))
+    }
+
+    fn reload_from_store(&mut self) -> Result<(), BridgeError> {
+        let outcome = self.store.load()?;
+        let recovered = matches!(
+            outcome.warning,
+            Some(ConfigWarning::CorruptFileQuarantined { .. })
+        );
+        let result = if recovered {
+            self.channel.apply_recovered(&outcome.config)
+        } else {
+            self.channel.apply(&outcome.config)
+        };
+        match result {
+            Ok(_) => {
+                self.cached = outcome.config;
+            }
+            Err(RejectCode::StaleRevision) => {
+                // RAM チャネルの方が新しい場合は、そちらを基準に次の試行へ進みます。
+                // Nếu kênh RAM mới hơn thì lấy đó làm mốc cho lần thử tiếp theo.
+                self.cached = self.channel.snapshot();
+            }
+            Err(code) => return Err(BridgeError::ConfigRejected(code)),
+        }
+        Ok(())
+    }
+
+    /// IPC と監視を停止し、RAM チャネルを破棄します。
+    /// Dừng IPC và theo dõi rồi hủy kênh RAM.
+    pub fn shutdown(mut self) {
+        if let Some(server) = self.ipc.take() {
+            server.shutdown();
+        }
+        let _ = self.watch.take();
+    }
+}
+
+impl Drop for ConfigRuntime {
+    fn drop(&mut self) {
+        if let Some(server) = self.ipc.take() {
+            server.shutdown();
+        }
+        let _ = self.watch.take();
+    }
+}

@@ -2,12 +2,16 @@
 //! Kênh IPC có bản sửa đổi truyền thay đổi cấu hình tới cầu nối (bắt buộc ACK).
 
 use std::fmt;
-use std::io::{self, Read, Write};
+use std::io;
+#[cfg(unix)]
+use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
-use std::time::{Duration, Instant};
+use std::time::Duration;
+#[cfg(unix)]
+use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
 
@@ -280,6 +284,7 @@ fn encode_frame(payload: &[u8]) -> Result<Vec<u8>, IpcError> {
     Ok(frame)
 }
 
+#[cfg(unix)]
 fn write_frame<W: Write>(writer: &mut W, payload: &[u8]) -> Result<(), IpcError> {
     let frame = encode_frame(payload)?;
     writer.write_all(&frame)?;
@@ -287,6 +292,7 @@ fn write_frame<W: Write>(writer: &mut W, payload: &[u8]) -> Result<(), IpcError>
     Ok(())
 }
 
+#[cfg(unix)]
 fn read_frame<R: Read>(reader: &mut R) -> Result<Vec<u8>, IpcError> {
     let mut length_bytes = [0_u8; 4];
     reader.read_exact(&mut length_bytes).map_err(IpcError::Io)?;
@@ -371,6 +377,21 @@ impl ConfigIpcServer {
 
     fn stop_threads(&mut self) {
         self.stop.store(true, Ordering::SeqCst);
+        #[cfg(windows)]
+        {
+            let deadline = std::time::Instant::now() + Duration::from_secs(2);
+            loop {
+                let finished = self
+                    .join
+                    .as_ref()
+                    .is_none_or(std::thread::JoinHandle::is_finished);
+                if finished || std::time::Instant::now() >= deadline {
+                    break;
+                }
+                windows_ipc::wake_server(&self.endpoint);
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        }
         if let Some(join) = self.join.take() {
             let _ = join.join();
         }
@@ -569,16 +590,16 @@ mod windows_ipc {
     use std::os::windows::ffi::OsStrExt as _;
 
     use windows_sys::Win32::Foundation::{
-        CloseHandle, ERROR_FILE_NOT_FOUND, ERROR_PIPE_BUSY, ERROR_PIPE_CONNECTED, GENERIC_READ,
-        GENERIC_WRITE, GetLastError, HANDLE, INVALID_HANDLE_VALUE, LocalFree,
+        CloseHandle, ERROR_PIPE_BUSY, ERROR_PIPE_CONNECTED, GENERIC_READ, GENERIC_WRITE,
+        GetLastError, HANDLE, INVALID_HANDLE_VALUE, LocalFree,
     };
     use windows_sys::Win32::Security::Authorization::{
         ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1,
     };
     use windows_sys::Win32::Security::{PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES};
     use windows_sys::Win32::Storage::FileSystem::{
-        CreateFileW, FILE_ATTRIBUTE_NORMAL, FILE_FLAG_FIRST_PIPE_INSTANCE, OPEN_EXISTING,
-        PIPE_ACCESS_DUPLEX, ReadFile, WriteFile,
+        CreateFileW, FILE_ATTRIBUTE_NORMAL, FILE_FLAG_FIRST_PIPE_INSTANCE, FlushFileBuffers,
+        OPEN_EXISTING, PIPE_ACCESS_DUPLEX, ReadFile, WriteFile,
     };
     use windows_sys::Win32::System::Pipes::{
         ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, PIPE_READMODE_BYTE,
@@ -758,6 +779,11 @@ mod windows_ipc {
             };
             if let Ok(frame) = encode_frame(&response) {
                 let _ = write_all_handle(pipe, &frame);
+                // 切断前にクライアントが応答を読み終えるまで待ちます。
+                // Chờ máy khách đọc xong phản hồi trước khi ngắt kết nối.
+                // 安全性: 有効なパイプハンドルで応答の読み取り完了を待ちます。
+                // An toàn: Chờ đọc hết phản hồi trên handle pipe hợp lệ.
+                let _ = unsafe { FlushFileBuffers(pipe) };
             }
             // 安全性: 有効なハンドルを切断して閉じ、次のインスタンスを作ります。
             // An toàn: Ngắt và đóng handle hợp lệ rồi tạo instance kế tiếp.
@@ -781,6 +807,28 @@ mod windows_ipc {
         let mut payload = vec![0_u8; length];
         read_exact_handle(pipe, &mut payload).map_err(|_| RejectCode::Malformed)?;
         Ok(payload)
+    }
+
+    pub(super) fn wake_server(endpoint: &IpcEndpoint) {
+        let name_w = wide(endpoint.as_str());
+        // 停止済みの ConnectNamedPipe を起こすためだけに接続して即座に閉じます。
+        // Chỉ kết nối rồi đóng ngay để đánh thức ConnectNamedPipe khi dừng máy chủ.
+        // 安全性: 名前は NUL 終端済みで、待機中のパイプへの接続を試みます。
+        // An toàn: Tên đã kết thúc NUL và thử kết nối tới pipe đang chờ.
+        let handle = unsafe {
+            CreateFileW(
+                name_w.as_ptr(),
+                GENERIC_READ | GENERIC_WRITE,
+                0,
+                std::ptr::null(),
+                OPEN_EXISTING,
+                FILE_ATTRIBUTE_NORMAL,
+                std::ptr::null_mut(),
+            )
+        };
+        if handle != INVALID_HANDLE_VALUE {
+            close_handle(handle);
+        }
     }
 
     pub(super) fn notify(
@@ -824,8 +872,6 @@ mod windows_ipc {
                 unsafe {
                     WaitNamedPipeW(name_w.as_ptr(), remaining.max(1));
                 }
-            } else if error == ERROR_FILE_NOT_FOUND || error == 2 {
-                std::thread::sleep(std::time::Duration::from_millis(10));
             } else {
                 std::thread::sleep(std::time::Duration::from_millis(10));
             }

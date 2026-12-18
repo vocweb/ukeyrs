@@ -161,3 +161,30 @@ jobs:
         run: |
           cargo fuzz run core_session -- -runs=10000
           cargo fuzz run ffi_session -- -runs=10000
+
+  m2-macos-imk:
+    name: M2 macOS IMK bundle
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install pinned Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.1"
+          components: rustfmt, clippy
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src/ukeyrs -> target
+
+      - name: Verify toolchain pin
+        run: rustc --version && cargo --version
+
+      - name: Test macOS IMK bridge and Objective-C compile check
+        run: cargo test -p ukeyrs-macos-ime --locked
+
+      - name: Build and verify trial IMK bundle
+        run: bash tools/package/macos/build_trial_app.sh --no-install

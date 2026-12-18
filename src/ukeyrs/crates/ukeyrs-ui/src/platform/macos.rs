@@ -15,6 +15,19 @@ use super::{run_command, validate_config_path, validate_https_url};
 /// Mã nhận diện nguồn nhập UKeyRs (khớp với gói IMK ở M2).
 pub const UKEYRS_INPUT_SOURCE_ID: &str = "com.vocweb.ukeyrs";
 
+/// UKeyRs 入力モードの TIS 識別子です（単一モードの input method 用）。
+/// Mã TIS của chế độ nhập UKeyRs (dùng cho input method một mode).
+pub const UKEYRS_INPUT_MODE_ID: &str = "com.vocweb.ukeyrs.vietnamese";
+
+/// 現在の入力ソースが UKeyRs 本体またはその入力モードか判定します。
+/// Kiểm tra nguồn nhập hiện tại có phải UKeyRs hoặc mode nhập của nó hay không.
+#[must_use]
+pub fn is_ukeyrs_input_source_id(id: &str) -> bool {
+    id == UKEYRS_INPUT_SOURCE_ID
+        || id == UKEYRS_INPUT_MODE_ID
+        || id.starts_with("com.vocweb.ukeyrs.")
+}
+
 /// macOS の既定ショートカットとして OS が予約する組み合わせです。
 /// Các tổ hợp macOS mặc định do hệ điều hành giữ.
 const MACOS_RESERVED_COMBOS: &[&str] = &[
@@ -37,7 +50,7 @@ pub struct MacPlatformHost;
 impl PlatformHost for MacPlatformHost {
     fn source_status(&self) -> SourceStatus {
         match query_current_input_source_id() {
-            Some(id) if id == UKEYRS_INPUT_SOURCE_ID => SourceStatus::Active,
+            Some(id) if is_ukeyrs_input_source_id(&id) => SourceStatus::Active,
             Some(_) => SourceStatus::Inactive,
             None => SourceStatus::Unverified,
         }
@@ -149,5 +162,19 @@ mod carbon {
             CFRelease(source);
         }
         result
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn source_id_matches_parent_or_mode_prefix_only() {
+        assert!(is_ukeyrs_input_source_id(UKEYRS_INPUT_SOURCE_ID));
+        assert!(is_ukeyrs_input_source_id(UKEYRS_INPUT_MODE_ID));
+        assert!(is_ukeyrs_input_source_id("com.vocweb.ukeyrs.other"));
+        assert!(!is_ukeyrs_input_source_id("com.vocweb.ukeyrs2"));
+        assert!(!is_ukeyrs_input_source_id("com.apple.keylayout.US"));
     }
 }
