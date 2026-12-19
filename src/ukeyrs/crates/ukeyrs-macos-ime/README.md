@@ -36,6 +36,15 @@ bash tools/package/macos/build_trial_app.sh
 If UKeyRs does not appear in System Settings immediately after installation, log out and
 log in again so the macOS input-source cache refreshes.
 
+After the login refresh, or in a separate GUI test account, verify TIS discovery with the
+read-only probe (it prints only identifiers and flags, never text):
+
+```bash
+bash tools/qa/macos/check_input_source.sh "$HOME/Library/Input Methods/UKeyRs.app"
+```
+
+The probe exits `0` only when TIS lists at least one UKeyRs input source.
+
 Rollback: select a system input source (for example ABC), remove UKeyRs from Input
 Sources, then delete `~/Library/Input Methods/UKeyRs.app`. Japanese input settings are
 untouched.

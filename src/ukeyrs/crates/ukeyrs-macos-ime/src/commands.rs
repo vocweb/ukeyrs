@@ -143,4 +143,10 @@ mod tests {
         assert_eq!(MenuCommand::OpenAbout.open_target(), OPEN_ABOUT);
         assert_eq!(MenuCommand::SetMode { viet: true }.open_target(), OPEN_NONE);
     }
+
+    #[test]
+    fn native_menu_icon_ids_remain_stable_for_mode_entries() {
+        assert_eq!(MenuAction::ModeVietnamese.id(), 1);
+        assert_eq!(MenuAction::ModeDirect.id(), 2);
+    }
 }
