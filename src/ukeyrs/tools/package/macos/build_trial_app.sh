@@ -26,7 +26,7 @@ Options:
   --no-install            Build bundles without copying into ~/Library/Input Methods
   --skip-build            Reuse existing cargo release artifacts
   --uninstall             Stop/remove UKeyRs.app and its user LaunchAgent, then exit
-  --output-dir <dir>      Directory for staged UKeyRs.app / UKeyRsPanel.app
+  --output-dir <dir>      Stage apps here; only verified UKeyRs bundles are replaced
   --sign-identity <name>  Codesign identity for local trial (default: ad-hoc)
   -h, --help              Show this help
 
@@ -81,7 +81,7 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         --output-dir)
-            if [[ $# -lt 2 ]]; then
+            if [[ $# -lt 2 || -z "${2:-}" ]]; then
                 echo "missing value for --output-dir" >&2
                 exit 2
             fi
@@ -183,13 +183,32 @@ if [[ -z "$BUILD_NUMBER" ]]; then
     BUILD_NUMBER="1"
 fi
 
-IMK_APP="$OUT_DIR/UKeyRs.app"
-PANEL_APP="$OUT_DIR/UKeyRsPanel.app"
-OBJ_DIR="$OUT_DIR/obj"
-ICON_DIR="$OUT_DIR/icons"
+check_output_bundle() {
+    local path="$1" identifier="$2"
+    if [[ ! -e "$path" && ! -L "$path" ]]; then
+        return
+    fi
+    if [[ -L "$path" || ! -d "$path" ]] || ! codesign --verify --strict \
+        -R="identifier \"$identifier\"" "$path" 2>/dev/null; then
+        echo "refusing to replace unrecognized output: $path" >&2
+        exit 1
+    fi
+}
 
 mkdir -p "$OUT_DIR"
-rm -rf "$IMK_APP" "$PANEL_APP" "$OBJ_DIR" "$ICON_DIR"
+if [[ "$INSTALL" -eq 1 && "$OUT_DIR" -ef "$HOME/Library/Input Methods" ]]; then
+    echo "output directory must differ from the installation directory" >&2
+    exit 1
+fi
+
+# 出力先には別のプロジェクトのファイルもあるため、作業領域だけを後片付けします。
+# Thư mục đầu ra có thể chứa dữ liệu dự án khác nên chỉ dọn vùng làm việc riêng.
+WORK_DIR="$(mktemp -d "$OUT_DIR/.ukeyrs.XXXXXXXX")"
+trap 'rm -rf "$WORK_DIR"' EXIT
+IMK_APP="$WORK_DIR/UKeyRs.app"
+PANEL_APP="$WORK_DIR/UKeyRsPanel.app"
+OBJ_DIR="$WORK_DIR/obj"
+ICON_DIR="$WORK_DIR/icons"
 mkdir -p "$OBJ_DIR" "$ICON_DIR"
 mkdir -p "$IMK_APP/Contents/MacOS" "$IMK_APP/Contents/Resources"
 mkdir -p "$PANEL_APP/Contents/MacOS"
@@ -290,6 +309,13 @@ codesign --force --deep --sign "$SIGN_ID" --timestamp=none "$IMK_APP"
 plutil -lint "$IMK_APP/Contents/Info.plist" >/dev/null
 plutil -lint "$PANEL_APP/Contents/Info.plist" >/dev/null
 codesign --verify --deep --strict "$IMK_APP"
+
+check_output_bundle "$OUT_DIR/UKeyRs.app" "$LAUNCH_AGENT_LABEL"
+check_output_bundle "$OUT_DIR/UKeyRsPanel.app" "com.vocweb.ukeyrs.panel"
+rm -rf "$OUT_DIR/UKeyRs.app" "$OUT_DIR/UKeyRsPanel.app"
+mv "$IMK_APP" "$PANEL_APP" "$OUT_DIR/"
+IMK_APP="$OUT_DIR/UKeyRs.app"
+PANEL_APP="$OUT_DIR/UKeyRsPanel.app"
 
 BINARY_HASH="$(shasum -a 256 "$IMK_APP/Contents/MacOS/UKeyRs" | awk '{print $1}')"
 echo "built: $IMK_APP"
