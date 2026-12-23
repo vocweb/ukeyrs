@@ -66,6 +66,9 @@ fuzz_target!(|data: &[u8]| {
     while index < limit {
         let byte = data[index];
         let op = byte % 12;
+        // 余りで操作を選ぶため、同じ下位ビットを再利用せず商で引数を選ぶ。
+        // Dùng thương để chọn tham số vì phần dư chọn thao tác đã cố định hai bit thấp.
+        let variant = byte / 12;
         match op {
             0..=6 => {
                 let ch = pick_char(data, index);
@@ -77,7 +80,7 @@ fuzz_target!(|data: &[u8]| {
                 black_box(&output);
             }
             8 => {
-                let command = match data[index] % 8 {
+                let command = match variant % 9 {
                     0 => HostCommand::Enter,
                     1 => HostCommand::Tab,
                     2 => HostCommand::ArrowLeft,
@@ -85,31 +88,34 @@ fuzz_target!(|data: &[u8]| {
                     4 => HostCommand::ArrowUp,
                     5 => HostCommand::ArrowDown,
                     6 => HostCommand::Escape,
-                    _ => HostCommand::Shortcut,
+                    7 => HostCommand::Shortcut,
+                    _ => HostCommand::Other,
                 };
                 let output = session.process_event(HostEvent::Command {
                     kind: command,
-                    host_cancel: data[index] & 1 == 1,
+                    host_cancel: variant >= 9,
                 });
                 black_box(&output);
             }
             9 => {
                 let output = session.process_event(HostEvent::ModeToggle {
-                    viet_key: data[index] & 1 == 0,
-                    auto_repeat: data[index] & 2 != 0,
+                    viet_key: variant & 1 == 0,
+                    auto_repeat: variant & 2 != 0,
                 });
                 black_box(&output);
             }
             10 => {
-                let output = session.process_event(match data[index] % 5 {
+                let output = session.process_event(match variant % 5 {
                     0 => HostEvent::FocusWillChange {
-                        host_allows_commit: data[index] & 1 == 0,
+                        host_allows_commit: variant & 1 == 0,
                     },
                     1 => HostEvent::SensitiveField {
-                        active: data[index] & 1 == 0,
+                        active: variant & 1 == 0,
                     },
                     2 => HostEvent::CompositionRejected {
-                        host_accepted_scalars: usize::from(data[index]),
+                        host_accepted_scalars: usize::from(
+                            data.get(index + 1).copied().unwrap_or(0),
+                        ),
                     },
                     3 => HostEvent::Paste,
                     _ => HostEvent::Other,
@@ -117,14 +123,10 @@ fuzz_target!(|data: &[u8]| {
                 black_box(&output);
             }
             _ => {
-                let output = session.process_event(match data[index] % 4 {
+                let output = session.process_event(match variant % 3 {
                     0 => HostEvent::OwnershipLost,
                     1 => HostEvent::OwnershipAcquired,
-                    2 => HostEvent::Other,
-                    _ => HostEvent::Command {
-                        kind: HostCommand::Shortcut,
-                        host_cancel: false,
-                    },
+                    _ => HostEvent::Other,
                 });
                 black_box(&output);
             }
