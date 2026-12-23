@@ -9,7 +9,7 @@
     <key>CFBundleExecutable</key>
     <string>UKeyRs</string>
     <key>CFBundleIdentifier</key>
-    <string>com.vocweb.ukeyrs</string>
+    <string>com.vocweb.inputmethod.ukeyrs</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
@@ -29,31 +29,35 @@
     <key>NSSupportsSuddenTermination</key>
     <true/>
     <key>InputMethodConnectionName</key>
-    <string>com.vocweb.ukeyrs_Connection</string>
+    <string>com.vocweb.inputmethod.ukeyrs_Connection</string>
     <key>InputMethodServerControllerClass</key>
     <string>UKeyRsInputController</string>
     <key>TISInputSourceID</key>
-    <string>com.vocweb.ukeyrs</string>
+    <string>com.vocweb.inputmethod.ukeyrs</string>
     <key>TISIntendedLanguage</key>
     <string>vi</string>
     <key>TISIconIsTemplate</key>
     <true/>
     <key>tsInputMethodIconFileKey</key>
     <string>UKeyRsTemplate.tiff</string>
+    <key>tsInputMethodCharacterRepertoireKey</key>
+    <array>
+        <string>Latn</string>
+    </array>
     <key>ComponentInputModeDict</key>
     <dict>
         <key>tsVisibleInputModeOrderedArrayKey</key>
         <array>
-            <string>com.vocweb.ukeyrs.vietnamese</string>
+            <string>com.vocweb.inputmethod.ukeyrs.vietnamese</string>
         </array>
         <key>tsInputModeListKey</key>
         <dict>
-            <key>com.vocweb.ukeyrs.vietnamese</key>
+            <key>com.vocweb.inputmethod.ukeyrs.vietnamese</key>
             <dict>
                 <key>TISInputSourceID</key>
-                <string>com.vocweb.ukeyrs.vietnamese</string>
-                <key>tsInputModeDefaultStateKey</key>
-                <true/>
+                <string>com.vocweb.inputmethod.ukeyrs.vietnamese</string>
+                <key>TISIntendedLanguage</key>
+                <string>vi</string>
                 <key>tsInputModeIsVisibleKey</key>
                 <true/>
                 <key>tsInputModeMenuIconFileKey</key>
@@ -62,6 +66,10 @@
                 <true/>
                 <key>tsInputModeScriptKey</key>
                 <string>smUnicodeScript</string>
+                <key>tsInputModeCharacterRepertoireKey</key>
+                <array>
+                    <string>Latn</string>
+                </array>
             </dict>
         </dict>
     </dict>
