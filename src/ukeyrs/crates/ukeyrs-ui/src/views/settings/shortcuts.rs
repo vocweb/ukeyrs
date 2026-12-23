@@ -28,23 +28,6 @@ fn kbd_tokens(items: &[String]) -> impl IntoElement {
     )
 }
 
-fn modifier_tokens(mods: Modifiers) -> Vec<String> {
-    let mut out = Vec::new();
-    if mods.ctrl {
-        out.push("⌃".to_string());
-    }
-    if mods.alt {
-        out.push("⌥".to_string());
-    }
-    if mods.shift {
-        out.push("⇧".to_string());
-    }
-    if mods.meta {
-        out.push("⌘".to_string());
-    }
-    out
-}
-
 fn open_recorder(view: &mut AppWindow, window: &mut Window, cx: &mut Context<AppWindow>) {
     view.recorder_open = true;
     view.recorder_unverified = false;
@@ -134,11 +117,8 @@ pub fn handle_recorder_key(
 pub fn recorder_overlay(view: &AppWindow, cx: &mut Context<AppWindow>) -> impl IntoElement {
     let config_combo = state(cx).config.shortcut.combo.clone();
     let combo_for_display = view.pending_shortcut.as_ref().unwrap_or(&config_combo);
-    let modifiers = modifier_tokens(combo_for_display.modifiers());
-    let key_slot = view
-        .pending_shortcut
-        .as_ref()
-        .map(|combo| combo.key().to_string());
+    let mut modifiers = crate::routes::shortcut_tokens(combo_for_display);
+    let key_slot = modifiers.pop().filter(|_| view.pending_shortcut.is_some());
     let title = i18n::translate("dialogs.record_shortcut.title");
     let body = i18n::translate("dialogs.record_shortcut.body");
     let turn_off = i18n::translate("dialogs.record_shortcut.turn_off");

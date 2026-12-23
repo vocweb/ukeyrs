@@ -322,31 +322,76 @@ impl AppState {
     }
 }
 
+/// 外部プロセスが書いた設定をストアから取り込みます。
+/// Nạp lại cấu hình do tiến trình khác ghi từ kho.
+pub fn reload_config_from_store(cx: &mut App) {
+    let store = state(cx).store.clone();
+    let Ok(outcome) = store.load() else {
+        return;
+    };
+    let loaded = outcome.config;
+    if loaded == state(cx).config {
+        return;
+    }
+    let previous_language = state(cx).config.ui_language;
+    let language_changed = loaded.ui_language != previous_language;
+    state_mut(cx).config = loaded.clone();
+    if language_changed {
+        i18n::set_locale(cx, locale_of(loaded.ui_language));
+        windows::refresh_window_titles(cx);
+    }
+    cx.refresh_windows();
+}
+
 /// 設定変更を適用し、原子的に保存し、即座にロケールを変更して IPC 送信する。
 /// Áp dụng thay đổi cấu hình, ghi nguyên tử, đổi locale ngay và gửi IPC.
-pub fn apply_config<F>(cx: &mut App, mutate: F) -> Result<AppConfig, ConfigError>
+pub fn apply_config<F>(cx: &mut App, mut mutate: F) -> Result<AppConfig, ConfigError>
 where
-    F: FnOnce(&mut AppConfig) -> Result<(), ConfigError>,
+    F: FnMut(&mut AppConfig) -> Result<(), ConfigError>,
 {
-    let (current_revision, previous_language) = {
-        let app_state = state(cx);
-        (app_state.config.revision, app_state.config.ui_language)
-    };
     let store = cx.global::<AppState>().store.clone();
-    let updated = store.update(current_revision, |config| {
-        mutate(config)?;
-        config.validate()?;
-        Ok(())
-    })?;
-    let (endpoint, timeout, language_changed) = {
+    let mut previous_language = state(cx).config.ui_language;
+    let mut attempts = 0_u8;
+    let updated = loop {
+        attempts += 1;
+        let current_revision = state(cx).config.revision;
+        match store.update(current_revision, |config| {
+            mutate(config)?;
+            config.validate()?;
+            Ok(())
+        }) {
+            Ok(updated) => break updated,
+            Err(ConfigError::RevisionConflict { actual, .. }) => {
+                // IMK など別プロセスが先に書いた場合は、最新設定を取り込んでからやり直します。
+                // Nếu tiến trình khác như IMK đã ghi trước, nạp cấu hình mới nhất rồi thử lại.
+                let loaded = store.load()?.config;
+                let language_changed = loaded.ui_language != previous_language;
+                previous_language = loaded.ui_language;
+                {
+                    let app_state = state_mut(cx);
+                    app_state.config = loaded;
+                }
+                if language_changed {
+                    i18n::set_locale(cx, locale_of(previous_language));
+                    windows::refresh_window_titles(cx);
+                }
+                cx.refresh_windows();
+                if attempts >= 3 {
+                    return Err(ConfigError::RevisionConflict {
+                        expected: current_revision,
+                        actual,
+                    });
+                }
+            }
+            Err(error) => return Err(error),
+        }
+    };
+    let language_changed = updated.ui_language != previous_language;
+    let (endpoint, timeout) = {
         let app_state = state_mut(cx);
         app_state.config = updated.clone();
         app_state.bridge_sync = BridgeSyncState::Pending(updated.revision);
-        (
-            app_state.endpoint.clone(),
-            app_state.ipc_timeout,
-            app_state.config.ui_language != previous_language,
-        )
+        (app_state.endpoint.clone(), app_state.ipc_timeout)
     };
     if language_changed {
         i18n::set_locale(cx, locale_of(updated.ui_language));
@@ -361,7 +406,7 @@ where
 /// Áp dụng thay đổi cấu hình không trả lỗi nghiệp vụ từ closure.
 pub fn update_config(
     cx: &mut App,
-    mutate: impl FnOnce(&mut AppConfig),
+    mut mutate: impl FnMut(&mut AppConfig),
 ) -> Result<AppConfig, ConfigError> {
     apply_config(cx, |config| {
         mutate(config);
@@ -418,7 +463,7 @@ pub fn restore_typing_defaults(cx: &mut App) -> Result<AppConfig, ConfigError> {
 pub fn restore_shortcut_defaults(cx: &mut App) -> Result<AppConfig, ConfigError> {
     let defaults = ukeyrs_config::ShortcutConfig::default();
     update_config(cx, |config| {
-        config.shortcut = defaults;
+        config.shortcut = defaults.clone();
     })
 }
 
@@ -429,7 +474,7 @@ pub fn apply_shortcut_combo(
     combo: ukeyrs_config::KeyCombo,
 ) -> Result<AppConfig, ConfigError> {
     update_config(cx, |config| {
-        config.shortcut.combo = combo;
+        config.shortcut.combo = combo.clone();
         config.shortcut.enabled = true;
     })
 }

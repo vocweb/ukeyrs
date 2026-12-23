@@ -66,6 +66,63 @@ jobs:
         working-directory: .
         run: git diff --exit-code -- src/ukeyrs/Cargo.lock
 
+  windows-tsf:
+    name: Windows TSF (${{ matrix.target }})
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [x86_64-pc-windows-msvc, i686-pc-windows-msvc]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.1"
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src/ukeyrs -> target
+          key: ${{ matrix.target }}
+      - name: Test configuration IPC and atomic writes
+        run: cargo test --locked --release -p ukeyrs-config --test ipc_sync --test atomicity --target ${{ matrix.target }}
+      - name: Test ABI and TSF
+        run: cargo test --locked --release -p unikey-ffi -p ukeyrs-windows-tsf --target ${{ matrix.target }}
+      - name: Build and load COM DLL
+        run: |
+          cargo build --locked --release -p ukeyrs-windows-tsf --target ${{ matrix.target }}
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo run --locked --release -p ukeyrs-windows-tsf --example probe --target ${{ matrix.target }} -- target/${{ matrix.target }}/release/ukeyrs_windows_tsf.dll
+
+  windows-installer:
+    name: Windows installer (unsigned preview)
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.1"
+          targets: x86_64-pc-windows-msvc,i686-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src/ukeyrs -> target
+          key: windows-installer
+      - name: Build both servers and the control panel without installing
+        run: |
+          $env:Path += ";${env:ProgramFiles(x86)}\Inno Setup 6"
+          ./tools/package/windows/build_installer.ps1 -UnsignedPreview
+          $exe = @(Get-ChildItem target/windows-installer/*/*-UNSIGNED-PREVIEW.exe -File)
+          if ($exe.Count -ne 1) { throw 'Expected exactly one unsigned installer.' }
+          $manifest = Get-Content "$($exe[0].DirectoryName)/build.json" -Raw | ConvertFrom-Json
+          if (!$manifest.unsignedPreview -or $manifest.commit -ne $env:GITHUB_SHA) {
+            throw 'Unexpected installer provenance.'
+          }
+          $digest = (Get-FileHash -LiteralPath $exe[0].FullName -Algorithm SHA256).Hash
+          if ((Get-Content -LiteralPath "$($exe[0].FullName).sha256") -ne "$digest  $($exe[0].Name)") {
+            throw 'Installer digest mismatch.'
+          }
+
   m1-ffi-abi:
     name: M1 FFI ABI (${{ matrix.os }})
     runs-on: ${{ matrix.os }}

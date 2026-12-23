@@ -58,8 +58,8 @@ pub fn open_sized_window<V: Render>(
     window_options.window_min_size = Some(size(width, height));
     window_options.titlebar = Some(gpui_kit::TitlebarOptions {
         title: Some(title.to_string().into()),
-        appears_transparent: true,
-        traffic_light_position: Some(point(px(14.), px(13.))),
+        appears_transparent: !cfg!(windows),
+        traffic_light_position: cfg!(target_os = "macos").then(|| point(px(14.), px(13.))),
     });
     gpui_kit::open_window(window_options, cx, build)
 }

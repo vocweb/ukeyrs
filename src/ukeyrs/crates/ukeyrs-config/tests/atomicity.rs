@@ -12,6 +12,60 @@ fn temp_store() -> (tempfile::TempDir, ConfigStore) {
     (dir, ConfigStore::new(paths))
 }
 
+#[cfg(windows)]
+#[test]
+fn profile_grants_access_to_the_account_independently_of_object_ownership() {
+    let (dir, store) = temp_store();
+    store.update(0, |_| Ok(())).unwrap();
+    let output = std::process::Command::new("powershell.exe")
+        .args(["-NoProfile", "-NonInteractive", "-Command"])
+        .arg(
+            r#"
+            $ErrorActionPreference = 'Stop'
+            $user = [Security.Principal.WindowsIdentity]::GetCurrent().User
+            foreach ($name in 'profile', 'profile/config.lock', 'profile/config.json') {
+                $acl = Get-Acl -LiteralPath $name
+                $rules = $acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])
+                if (!$acl.AreAccessRulesProtected -or $rules.Count -ne 1 -or
+                    $rules[0].IdentityReference -ne $user -or
+                    $rules[0].AccessControlType -ne 'Allow' -or
+                    $rules[0].FileSystemRights -ne 'FullControl') { throw $name }
+            }
+            "#,
+        )
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn shared_directory_and_unrelated_file_keep_their_acls() {
+    let dir = tempfile::tempdir().unwrap();
+    let other = dir.path().join("unrelated.txt");
+    std::fs::write(&other, b"private").unwrap();
+    let acl = |path: &std::path::Path| {
+        let output = std::process::Command::new("icacls.exe")
+            .arg(path)
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+        output.stdout
+    };
+    let before = (acl(dir.path()), acl(&other));
+    let paths = ConfigPaths::from_dir(dir.path());
+    let result = ConfigStore::new(paths.clone()).load();
+    assert_eq!(before, (acl(dir.path()), acl(&other)));
+    assert!(result.is_err());
+    assert!(!paths.lock_file().exists());
+    assert!(ConfigPaths::from_dir(".").ensure_dir().is_err());
+}
+
 #[test]
 fn update_increments_revision_and_rejects_stale_expected_revision() {
     let (_dir, store) = temp_store();

@@ -1,6 +1,11 @@
 //! Điểm vào của ứng dụng desktop UKeyRs (GPUI Kit).
 //! UKeyRs デスクトップアプリ（GPUI Kit）のエントリポイント。
 
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
+#[cfg(windows)]
+mod tray;
+
 extern crate gpui_kit as gpui;
 
 use gpui_kit::App;
@@ -58,6 +63,8 @@ fn main() {
             if ukeyrs_ui::capture::apply_driver_fixture(cx) {
                 return;
             }
+            #[cfg(windows)]
+            tray::install(cx);
             if let Some(target) = startup_target {
                 windows::open_startup_target(cx, target);
             } else {

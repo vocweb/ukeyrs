@@ -58,7 +58,7 @@ fn select_field(
     let label = label.clone();
     SettingField::Custom(Rc::new(move |_window, _cx| -> AnyElement {
         div()
-            .w(px(170.))
+            .w(px(if cfg!(windows) { 208. } else { 170. }))
             .flex_shrink_0()
             .child(
                 UiSelect::new(id, state.clone())
@@ -358,7 +358,8 @@ pub fn render(
         .child(settings_group)
         .child(footer);
 
-    AppShell::new("main-shell")
-        .title(i18n::translate("main.title"))
-        .content(body)
+    let shell = AppShell::new("main-shell");
+    #[cfg(not(windows))]
+    let shell = shell.title(i18n::translate("main.title"));
+    shell.content(body)
 }

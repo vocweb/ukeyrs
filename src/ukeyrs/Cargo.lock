@@ -7516,6 +7516,8 @@ dependencies = [
 name = "ukeyrs-ui"
 version = "0.1.0"
 dependencies = [
+ "async-channel",
+ "cc",
  "gpui-kit",
  "rust-i18n",
  "serde-saphyr",
@@ -7524,6 +7526,16 @@ dependencies = [
  "tempfile",
  "ukeyrs-config",
  "ukeyrs-platform",
+]
+
+[[package]]
+name = "ukeyrs-windows-tsf"
+version = "0.1.0"
+dependencies = [
+ "cc",
+ "tempfile",
+ "ukeyrs-config",
+ "unikey-ffi",
 ]
 
 [[package]]

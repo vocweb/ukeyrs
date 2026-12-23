@@ -8,6 +8,9 @@ pub mod schema;
 pub mod single_instance;
 pub mod store;
 pub mod watch;
+/// Windows の隔離プロセス用の入力設定。
+/// Cấu hình nhập cho tiến trình cô lập trên Windows.
+pub mod windows_input;
 
 pub use ipc::{
     ConfigChannel, ConfigIpcClient, ConfigIpcServer, IpcEndpoint, IpcError, MAX_MESSAGE_BYTES,

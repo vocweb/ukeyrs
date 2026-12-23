@@ -126,13 +126,37 @@ pub fn toggle(cx: &mut App) {
 /// バックエンド外の呼び出し元向けに現在ロケールでキーを翻訳する。
 pub fn translate(key: &str) -> String {
     let locale = rust_i18n::locale();
-    crate::_rust_i18n_translate(&locale, key).into_owned()
+    crate::_rust_i18n_translate(&locale, platform_key(key)).into_owned()
+}
+
+fn platform_key(key: &str) -> &str {
+    #[cfg(windows)]
+    let key = match key {
+        "dialogs.record_shortcut.body" => "windows.record",
+        "main.inactive.description" => "windows.inactive",
+        "settings.shortcuts.conflict.body" => "windows.tray_hint",
+        "settings.privacy.stored_data" => "windows.stored_data",
+        "dialogs.shortcut_conflict.body" => "windows.conflict",
+        "onboarding.other.add_source.step_1" => "windows.step_1",
+        "onboarding.other.add_source.step_2" => "windows.step_2",
+        "onboarding.other.add_source.step_3" => "windows.step_3",
+        "onboarding.other.add_source.step_4" => "windows.step_4",
+        "onboarding.other.switch_modes.source_switch.description" => "windows.switch",
+        "settings.about.uninstall.description" => "windows.uninstall",
+        "settings.privacy.no_permissions.description" => "windows.permissions",
+        "settings.privacy.reveal_data" => "windows.reveal",
+        "settings.privacy.terminal_warning.body" => "windows.terminal",
+        "settings.privacy.secure_input.title" => "windows.sensitive_title",
+        "settings.privacy.secure_input.description" => "windows.sensitive_body",
+        _ => key,
+    };
+    key
 }
 
 /// Dịch khóa theo locale chỉ định.
 /// 指定ロケールでキーを翻訳する。
 pub fn translate_for(locale: Locale, key: &str) -> String {
-    crate::_rust_i18n_translate(locale.code(), key).into_owned()
+    crate::_rust_i18n_translate(locale.code(), platform_key(key)).into_owned()
 }
 
 /// Dịch nhãn component GPUI Kit qua phần mở rộng `extend!` của ứng dụng.

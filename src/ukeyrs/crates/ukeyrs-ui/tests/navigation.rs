@@ -11,7 +11,8 @@ use std::time::{Duration, Instant};
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{TestAppContext, VisualTestContext, px, size};
 use ukeyrs_config::{
-    AppConfig, ConfigChannel, ConfigIpcServer, ConfigPaths, ConfigStore, KeyCombo, Language,
+    AppConfig, ConfigChannel, ConfigIpcServer, ConfigPaths, ConfigStore, InputMode, KeyCombo,
+    Language,
 };
 use ukeyrs_platform::{
     AppMetadata, PlatformHost, PlatformOutcome, ShortcutCheck, ShortcutConflict, SourceStatus,
@@ -440,6 +441,42 @@ fn config_change_without_bridge_ack_is_not_reported_applied(cx: &mut TestAppCont
     let loaded = harness.store.load().expect("reload").config;
     assert!(!loaded.flexible_marks);
     assert_eq!(loaded.revision, 2);
+}
+
+#[gpui_kit::test]
+fn config_update_reloads_external_imk_write_before_retry(cx: &mut TestAppContext) {
+    let harness = Harness::new(
+        cx,
+        SourceStatus::Active,
+        Some(|config: &mut AppConfig| {
+            config.onboarding_completed = true;
+        }),
+        Duration::from_millis(500),
+        true,
+    );
+    let initial_revision = harness.store.load().expect("load").config.revision;
+    let external = harness
+        .store
+        .update(initial_revision, |config| {
+            config.mode = InputMode::Direct;
+            Ok(())
+        })
+        .expect("external write");
+    assert_eq!(external.revision, initial_revision + 1);
+    assert_eq!(cx.update(|cx| state(cx).config.mode), InputMode::Vietnamese);
+    cx.update(|cx| {
+        let updated = update_config(cx, |config| {
+            config.flexible_marks = false;
+        })
+        .expect("retry after external write");
+        assert_eq!(updated.mode, InputMode::Direct);
+        assert!(!updated.flexible_marks);
+    });
+    let loaded = harness.store.load().expect("load").config;
+    assert_eq!(loaded.mode, InputMode::Direct);
+    assert!(!loaded.flexible_marks);
+    assert_eq!(loaded.revision, initial_revision + 2);
+    let _ = harness.channel;
 }
 
 #[gpui_kit::test]

@@ -378,17 +378,14 @@ impl ConfigIpcServer {
     fn stop_threads(&mut self) {
         self.stop.store(true, Ordering::SeqCst);
         #[cfg(windows)]
-        {
-            let deadline = std::time::Instant::now() + Duration::from_secs(2);
-            loop {
-                let finished = self
-                    .join
-                    .as_ref()
-                    .is_none_or(std::thread::JoinHandle::is_finished);
-                if finished || std::time::Instant::now() >= deadline {
-                    break;
-                }
-                windows_ipc::wake_server(&self.endpoint);
+        if let Some(worker) = self.join.as_ref() {
+            use std::os::windows::io::AsRawHandle;
+            use windows_sys::Win32::System::IO::CancelSynchronousIo;
+
+            // DLL 解放前に、接続後に停止したクライアントの読み書きも解除する。
+            // Trước khi dỡ DLL, hủy cả thao tác đọc ghi nếu máy khách đã kết nối nhưng ngừng gửi.
+            while !worker.is_finished() {
+                unsafe { CancelSynchronousIo(worker.as_raw_handle()) };
                 std::thread::sleep(Duration::from_millis(10));
             }
         }
@@ -603,7 +600,8 @@ mod windows_ipc {
     };
     use windows_sys::Win32::System::Pipes::{
         ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, PIPE_READMODE_BYTE,
-        PIPE_TYPE_BYTE, PIPE_UNLIMITED_INSTANCES, PIPE_WAIT, WaitNamedPipeW,
+        PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE, PIPE_UNLIMITED_INSTANCES, PIPE_WAIT,
+        WaitNamedPipeW,
     };
 
     use super::{
@@ -650,7 +648,7 @@ mod windows_ipc {
             CreateNamedPipeW(
                 name_w.as_ptr(),
                 open_mode,
-                PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT,
+                PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
                 PIPE_UNLIMITED_INSTANCES,
                 64 * 1024,
                 64 * 1024,
@@ -773,7 +771,14 @@ mod windows_ipc {
                 close_handle(pipe);
                 continue;
             }
-            let response = match read_request(pipe) {
+            let request = read_request(pipe);
+            // フォーカス移動で読み取りが中断された場合、拒否応答の送信待ちで停止しない。
+            // Khi đổi focus hủy lần đọc, không chờ phía gửi khung dở đọc phản hồi từ chối.
+            if stop.load(std::sync::atomic::Ordering::SeqCst) {
+                close_handle(pipe);
+                break;
+            }
+            let response = match request {
                 Ok(payload) => process_request(&payload, &channel),
                 Err(reject) => reject_response(reject),
             };
@@ -807,28 +812,6 @@ mod windows_ipc {
         let mut payload = vec![0_u8; length];
         read_exact_handle(pipe, &mut payload).map_err(|_| RejectCode::Malformed)?;
         Ok(payload)
-    }
-
-    pub(super) fn wake_server(endpoint: &IpcEndpoint) {
-        let name_w = wide(endpoint.as_str());
-        // 停止済みの ConnectNamedPipe を起こすためだけに接続して即座に閉じます。
-        // Chỉ kết nối rồi đóng ngay để đánh thức ConnectNamedPipe khi dừng máy chủ.
-        // 安全性: 名前は NUL 終端済みで、待機中のパイプへの接続を試みます。
-        // An toàn: Tên đã kết thúc NUL và thử kết nối tới pipe đang chờ.
-        let handle = unsafe {
-            CreateFileW(
-                name_w.as_ptr(),
-                GENERIC_READ | GENERIC_WRITE,
-                0,
-                std::ptr::null(),
-                OPEN_EXISTING,
-                FILE_ATTRIBUTE_NORMAL,
-                std::ptr::null_mut(),
-            )
-        };
-        if handle != INVALID_HANDLE_VALUE {
-            close_handle(handle);
-        }
     }
 
     pub(super) fn notify(

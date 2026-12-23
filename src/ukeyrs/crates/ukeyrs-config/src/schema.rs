@@ -192,7 +192,7 @@ pub struct KeyCombo {
 
 /// 修飾キーなしで使える名前付きキーの一覧です。
 /// Danh sách phím có tên dùng được không cần phím bổ trợ khác.
-const NAMED_KEYS: &[&str] = &[
+pub(crate) const NAMED_KEYS: &[&str] = &[
     "space",
     "tab",
     "enter",
@@ -311,6 +311,19 @@ impl KeyCombo {
     #[must_use]
     pub fn key(&self) -> &str {
         &self.key
+    }
+
+    /// 手動で編集した設定でも OS と基本編集操作のキーを奪わない。
+    /// Giữ phím hệ thống và lệnh soạn thảo cơ bản kể cả khi cấu hình được sửa bằng tay.
+    #[must_use]
+    pub fn reserved_on_windows(&self) -> bool {
+        let m = self.modifiers();
+        let key = self.key();
+        m.meta
+            || (m.alt && matches!(key, "tab" | "escape" | "f4" | "space"))
+            || (m.ctrl && matches!(key, "escape" | "delete"))
+            || (m.ctrl && !m.alt && !m.shift && matches!(key, "c" | "v" | "x" | "a" | "z" | "y"))
+            || (m.shift && !m.ctrl && !m.alt && key == "insert")
     }
 
     /// 正規表記（`ctrl+alt+shift+meta+key` の順）を返します。

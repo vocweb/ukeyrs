@@ -82,7 +82,8 @@ pub fn render(
         "privacy-terminal",
         i18n::translate("settings.privacy.terminal_warning.title"),
         SettingField::Custom(Rc::new(|_, _| {
-            kbd_pair(&["⌃".to_string(), "Space".to_string()]).into_any_element()
+            let modifier = if cfg!(windows) { "Win" } else { "⌃" };
+            kbd_pair(&[modifier.to_string(), "Space".to_string()]).into_any_element()
         })),
     )
     .description(i18n::translate("settings.privacy.terminal_warning.body"))

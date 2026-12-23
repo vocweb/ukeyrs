@@ -129,6 +129,9 @@ pub fn open_startup_target(cx: &mut App, target: StartupTarget) {
 /// 既存インスタンスへの起動シグナルを処理します。
 /// Xử lý tín hiệu khởi động gửi tới phiên bản đang chạy.
 pub fn handle_activation_target(cx: &mut App, target: Option<&str>) {
+    // IMK のメニューやホットキーが先に設定を書いていても、開く前に最新状態を取り込みます。
+    // Nếu menu hoặc hotkey IMK đã ghi cấu hình trước, nạp lại trạng thái mới nhất trước khi mở.
+    app::reload_config_from_store(cx);
     match target.and_then(StartupTarget::parse) {
         Some(target) => open_startup_target(cx, target),
         None => activate_main_window(cx),
@@ -168,8 +171,8 @@ pub fn open_window_configured(
     options.window_min_size = Some(size(width, height));
     options.titlebar = Some(TitlebarOptions {
         title: Some(title.clone().into()),
-        appears_transparent: true,
-        traffic_light_position: Some(point(px(14.), px(13.))),
+        appears_transparent: !cfg!(windows),
+        traffic_light_position: cfg!(target_os = "macos").then(|| point(px(14.), px(13.))),
     });
     let title_for_register = title;
     gpui_kit::open_window(options, cx, move |window, cx| {
@@ -238,10 +241,30 @@ pub fn watch_instance_activation(cx: &mut App) {
         Err(_) => return,
     };
     state_mut(cx).set_activation_watch(watch);
+    #[cfg(target_os = "macos")]
+    let (config_watch, changes) = {
+        use std::sync::Arc;
+        use ukeyrs_config::{ConfigWatch, RevisionGate};
+
+        cx.on_keyboard_layout_change(|cx| cx.refresh_windows())
+            .detach();
+        let (tx, rx) = mpsc::sync_channel(1);
+        let gate = Arc::new(RevisionGate::new(state(cx).config.revision));
+        let watch = ConfigWatch::start(state(cx).store.clone(), gate, move |_| {
+            let _ = tx.try_send(());
+        });
+        (watch, rx)
+    };
     cx.spawn(async move |cx| {
+        #[cfg(target_os = "macos")]
+        let _config_watch = config_watch;
         loop {
             while let Ok(target) = receiver.try_recv() {
                 cx.update(|cx| handle_activation_target(cx, target.as_deref()));
+            }
+            #[cfg(target_os = "macos")]
+            if changes.try_recv().is_ok() {
+                cx.update(app::reload_config_from_store);
             }
             cx.background_executor()
                 .timer(Duration::from_millis(120))

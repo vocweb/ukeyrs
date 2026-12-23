@@ -6,6 +6,7 @@ extern crate gpui_kit as gpui;
 mod support;
 
 use gpui_kit::TestAppContext;
+use ukeyrs_config::InputMode;
 use ukeyrs_platform::SourceStatus;
 use ukeyrs_ui::app::state;
 use ukeyrs_ui::routes::SettingsSection;
@@ -26,6 +27,32 @@ fn startup_target_parses_only_fixed_values() {
     assert_eq!(
         StartupTarget::parse_args(args),
         Some(StartupTarget::Settings)
+    );
+}
+
+#[gpui_kit::test]
+fn activation_target_reloads_external_config_before_opening(cx: &mut TestAppContext) {
+    let harness = Harness::new(
+        cx,
+        HarnessOptions::new(SourceStatus::Active).preset(|config| {
+            config.onboarding_completed = true;
+        }),
+    );
+    let initial_revision = harness.store.load().expect("load").config.revision;
+    harness
+        .store
+        .update(initial_revision, |config| {
+            config.mode = InputMode::Direct;
+            Ok(())
+        })
+        .expect("external write");
+    assert_eq!(cx.update(|cx| state(cx).config.mode), InputMode::Vietnamese);
+    cx.update(|cx| windows::handle_activation_target(cx, Some("main")));
+    cx.run_until_parked();
+    assert_eq!(cx.update(|cx| state(cx).config.mode), InputMode::Direct);
+    assert_eq!(
+        cx.update(|cx| state(cx).config.revision),
+        initial_revision + 1
     );
 }
 

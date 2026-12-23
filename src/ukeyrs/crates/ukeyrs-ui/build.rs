@@ -3,6 +3,10 @@
 
 use std::process::Command;
 
+#[cfg(windows)]
+#[path = "../ukeyrs-platform/native/icon.rs"]
+mod icon;
+
 fn git_short_hash() -> Option<String> {
     let output = Command::new("git")
         .args(["rev-parse", "--short=12", "HEAD"])
@@ -21,6 +25,31 @@ fn git_short_hash() -> Option<String> {
 }
 
 fn main() {
+    #[cfg(windows)]
+    {
+        println!("cargo:rerun-if-changed=native/tray.cpp");
+        println!("cargo:rerun-if-changed=../ukeyrs-platform/native/profile.h");
+        println!("cargo:rerun-if-changed=../ukeyrs-platform/native/input_channel.h");
+        println!("cargo:rerun-if-changed=../ukeyrs-platform/native/icon.rs");
+        let mut build = cc::Build::new();
+        build
+            .cpp(true)
+            .std("c++17")
+            .flag("/utf-8")
+            .flag("/EHsc")
+            .define("UNICODE", None)
+            .define("_UNICODE", None)
+            .include("../ukeyrs-platform/native")
+            .file("native/tray.cpp")
+            .compile("ukeyrs_tray");
+        println!(
+            "cargo:rustc-link-arg-bin=ukeyrs={}",
+            icon::compile(&build).display()
+        );
+        for lib in ["shell32", "user32", "gdi32", "ole32", "oleaut32", "uuid"] {
+            println!("cargo:rustc-link-lib={lib}");
+        }
+    }
     println!("cargo:rerun-if-env-changed=GITHUB_SHA");
     println!("cargo:rerun-if-env-changed=UKEYRS_BUILD_HASH");
     println!("cargo:rerun-if-changed=../../../../.git/HEAD");
