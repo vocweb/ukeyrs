@@ -118,10 +118,23 @@ if [[ -z "${HOME:-}" ]]; then
     exit 1
 fi
 
+check_output_bundle() {
+    local path="$1" identifier="$2"
+    if [[ ! -e "$path" && ! -L "$path" ]]; then
+        return
+    fi
+    if [[ -L "$path" || ! -d "$path" ]] || ! codesign --verify --strict \
+        -R="identifier \"$identifier\"" "$path" 2>/dev/null; then
+        echo "refusing to replace unrecognized output: $path" >&2
+        exit 1
+    fi
+}
+
+INSTALL_ROOT="$HOME/Library/Input Methods"
+INSTALLED_APP="$INSTALL_ROOT/UKeyRs.app"
+INSTALLED_EXEC="$INSTALLED_APP/Contents/MacOS/UKeyRs"
 if [[ "$UNINSTALL" -eq 1 ]]; then
-    INSTALL_ROOT="$HOME/Library/Input Methods"
-    INSTALLED_APP="$INSTALL_ROOT/UKeyRs.app"
-    INSTALLED_EXEC="$INSTALLED_APP/Contents/MacOS/UKeyRs"
+    check_output_bundle "$INSTALLED_APP" "$LAUNCH_AGENT_LABEL"
     stop_trial_launch_agent
     if [[ -f "$LAUNCH_AGENT_PLIST" ]]; then
         rm -f "$LAUNCH_AGENT_PLIST"
@@ -183,22 +196,19 @@ if [[ -z "$BUILD_NUMBER" ]]; then
     BUILD_NUMBER="1"
 fi
 
-check_output_bundle() {
-    local path="$1" identifier="$2"
-    if [[ ! -e "$path" && ! -L "$path" ]]; then
-        return
-    fi
-    if [[ -L "$path" || ! -d "$path" ]] || ! codesign --verify --strict \
-        -R="identifier \"$identifier\"" "$path" 2>/dev/null; then
-        echo "refusing to replace unrecognized output: $path" >&2
-        exit 1
-    fi
-}
-
 mkdir -p "$OUT_DIR"
-if [[ "$INSTALL" -eq 1 && "$OUT_DIR" -ef "$HOME/Library/Input Methods" ]]; then
-    echo "output directory must differ from the installation directory" >&2
-    exit 1
+if [[ "$INSTALL" -eq 1 ]]; then
+    # シンボリックリンク経由でも、置換時にビルド元が消えないようにします。
+    # Kiểm tra cả đường dẫn qua liên kết để việc thay ứng dụng không xóa nguồn cài đặt.
+    ancestor="$(cd "$OUT_DIR" && pwd -P)"
+    while [[ -n "$ancestor" ]]; do
+        if [[ "$ancestor" -ef "$INSTALLED_APP" || "$OUT_DIR" -ef "$INSTALL_ROOT" ]]; then
+            echo "output directory overlaps the installed application" >&2
+            exit 1
+        fi
+        ancestor="${ancestor%/*}"
+    done
+    check_output_bundle "$INSTALLED_APP" "$LAUNCH_AGENT_LABEL"
 fi
 
 # 出力先には別のプロジェクトのファイルもあるため、作業領域だけを後片付けします。
@@ -324,9 +334,6 @@ echo "version: $VERSION ($BUILD_HASH, build $BUILD_NUMBER)"
 echo "binary sha256: $BINARY_HASH"
 
 if [[ "$INSTALL" -eq 1 ]]; then
-    INSTALL_ROOT="$HOME/Library/Input Methods"
-    INSTALLED_APP="$INSTALL_ROOT/UKeyRs.app"
-    INSTALLED_EXEC="$INSTALLED_APP/Contents/MacOS/UKeyRs"
     stop_trial_launch_agent
     stop_installed_process "$INSTALLED_EXEC"
     mkdir -p "$INSTALL_ROOT"
