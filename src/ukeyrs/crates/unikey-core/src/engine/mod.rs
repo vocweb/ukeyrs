@@ -373,6 +373,29 @@ impl Word {
                             slot.shape = Shape::None;
                         }
                     }
+                } else {
+                    // quyền のように現在の未完了前置が未解析でも、末尾の一致母音へ付けて有効な音節になるなら適用します。
+                    // Với từ chưa phân tích được như quyền, vẫn thử đặt dấu mũ vào nguyên âm khớp cuối nếu tạo âm tiết hợp lệ.
+                    for index in (0..self.history.len()).rev() {
+                        let Some(slot) = self.history.slot(index).copied() else {
+                            continue;
+                        };
+                        if !slot.is_letter() || slot.base != base || slot.shape != Shape::None {
+                            continue;
+                        }
+                        if let Some(target) = self.history.slot_mut(index) {
+                            target.shape = Shape::Circ;
+                        }
+                        if self.parsed(modern).is_some() {
+                            self.history.consume_raw_key(index);
+                            self.recompute_tone(modern);
+                            applied = true;
+                            break;
+                        }
+                        if let Some(target) = self.history.slot_mut(index) {
+                            target.shape = Shape::None;
+                        }
+                    }
                 }
                 if applied {
                     return;
@@ -416,6 +439,7 @@ impl Word {
                             shape: Shape::Horn,
                             literal: None,
                             raw_keys: 1,
+                            from_w: true,
                         };
                         if self.history.push(inserted) {
                             if self.parsed(modern).is_some() {
@@ -426,7 +450,20 @@ impl Word {
                         }
                     }
                 }
-                let mut applied = false;
+                if let Some(last) = self.history.as_slice().last()
+                    && last.from_w
+                    && last.raw_keys == 1
+                {
+                    // 単独の w から作った ư には、取り消し時に残す u がありません。
+                    // Chỉ ư do một phím w tạo ra mới không có chữ u gốc cần giữ khi gõ lặp.
+                    let literal = if last.upper { 'W' } else { 'w' };
+                    let index = self.history.len() - 1;
+                    if let Some(slot) = self.history.slot_mut(index) {
+                        *slot = Slot::literal(literal);
+                    }
+                    self.history.consume_raw_key(index);
+                    return;
+                }
                 if let Some(info) = parsed {
                     let mut pair = None;
                     for index in info.onset_len..info.coda_start {
@@ -458,54 +495,41 @@ impl Word {
                         if self.parsed(modern).is_some() {
                             self.history.consume_raw_key(o_index);
                             self.recompute_tone(modern);
-                            applied = true;
-                        } else {
-                            if let Some(slot) = self.history.slot_mut(u_index) {
-                                slot.shape = Shape::None;
-                            }
-                            if let Some(slot) = self.history.slot_mut(o_index) {
-                                slot.shape = Shape::None;
-                            }
+                            return;
                         }
-                    }
-                    if !applied {
-                        let mut target = None;
-                        for index in (info.onset_len..info.coda_start).rev() {
-                            if let Some(slot) = self.history.slot(index)
-                                && slot.is_letter()
-                                && slot.shape == Shape::None
-                            {
-                                let shape = match slot.base {
-                                    b'a' => Some(Shape::Breve),
-                                    b'o' | b'u' => Some(Shape::Horn),
-                                    _ => None,
-                                };
-                                if shape.is_some() {
-                                    target = Some(index);
-                                    break;
-                                }
-                            }
+                        if let Some(slot) = self.history.slot_mut(u_index) {
+                            slot.shape = Shape::None;
                         }
-                        if let Some(index) = target {
-                            let shape = match self.history.slot(index) {
-                                Some(slot) if slot.base == b'a' => Shape::Breve,
-                                _ => Shape::Horn,
-                            };
-                            if let Some(slot) = self.history.slot_mut(index) {
-                                slot.shape = shape;
-                            }
-                            if self.parsed(modern).is_some() {
-                                self.history.consume_raw_key(index);
-                                self.recompute_tone(modern);
-                                applied = true;
-                            } else if let Some(slot) = self.history.slot_mut(index) {
-                                slot.shape = Shape::None;
-                            }
+                        if let Some(slot) = self.history.slot_mut(o_index) {
+                            slot.shape = Shape::None;
                         }
                     }
                 }
-                if applied {
-                    return;
+                // ua では uă が無効なため、同じ母音核の u も試して ưa にします。
+                // Với ua, nếu uă không hợp lệ thì thử tiếp u trong cùng vần để tạo ưa.
+                let candidates = parsed.map_or(0..self.history.len(), |info| {
+                    info.onset_len..info.coda_start
+                });
+                for index in candidates.rev() {
+                    let Some(slot) = self.history.slot_mut(index) else {
+                        continue;
+                    };
+                    if slot.shape != Shape::None {
+                        continue;
+                    }
+                    slot.shape = match slot.base {
+                        b'a' => Shape::Breve,
+                        b'o' | b'u' => Shape::Horn,
+                        _ => continue,
+                    };
+                    if self.parsed(modern).is_some() {
+                        self.history.consume_raw_key(index);
+                        self.recompute_tone(modern);
+                        return;
+                    }
+                    if let Some(slot) = self.history.slot_mut(index) {
+                        slot.shape = Shape::None;
+                    }
                 }
                 if let Some(info) = parsed {
                     let mut repeat = None;
@@ -539,6 +563,7 @@ impl Word {
                         shape: Shape::Horn,
                         literal: None,
                         raw_keys: 1,
+                        from_w: true,
                     });
                     self.recompute_tone(modern);
                     return;
