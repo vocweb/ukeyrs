@@ -166,6 +166,14 @@ pub trait PlatformHost: Send + Sync {
     /// Mở URL được phép bằng trình duyệt của hệ điều hành.
     fn open_url(&self, url: &str) -> PlatformOutcome;
 
+    /// インストール済みアプリの設定またはパッケージを開きます。
+    /// Mở ứng dụng đã cài hoặc trang quản lý gói của hệ điều hành.
+    fn open_installed_apps(&self) -> PlatformOutcome;
+
+    /// 通知設定ページを開きます。
+    /// Mở trang cài đặt thông báo của hệ điều hành.
+    fn open_notification_settings(&self) -> PlatformOutcome;
+
     /// ビルドの事実メタデータを返します。
     /// Trả về siêu dữ liệu sự kiện của bản dựng.
     fn app_metadata(&self) -> AppMetadata;

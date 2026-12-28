@@ -18,8 +18,8 @@ pub use ipc::{
 };
 pub use paths::{ConfigPaths, PathError};
 pub use schema::{
-    AppConfig, CONFIG_SCHEMA_VERSION, Charset, DEFAULT_SHORTCUT_COMBO, InputMode, KeyCombo,
-    Language, MAX_CONFIG_BYTES, MAX_MACRO_ABBREVIATION_CHARS, MAX_MACRO_ENTRIES,
+    AppConfig, CONFIG_SCHEMA_VERSION, Charset, CustomMethodConfig, DEFAULT_SHORTCUT_COMBO, InputMode,
+    KeyCombo, Language, MAX_CONFIG_BYTES, MAX_MACRO_ABBREVIATION_CHARS, MAX_MACRO_ENTRIES,
     MAX_MACRO_REPLACEMENT_CHARS, MacroConfig, MacroEntry, Modifiers, ParsedConfig, SchemaError,
     ShortcutConfig, ToneStyle, TypingMethod, parse_config_bytes, serialize_config,
 };

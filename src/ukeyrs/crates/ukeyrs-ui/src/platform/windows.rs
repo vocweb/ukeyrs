@@ -59,6 +59,14 @@ impl PlatformHost for WindowsPlatformHost {
         run_command("cmd", &["/C", "start", "", url])
     }
 
+    fn open_installed_apps(&self) -> PlatformOutcome {
+        run_command("cmd", &["/C", "start", "", "ms-settings:appsfeatures"])
+    }
+
+    fn open_notification_settings(&self) -> PlatformOutcome {
+        run_command("cmd", &["/C", "start", "", "ms-settings:notifications"])
+    }
+
     fn app_metadata(&self) -> AppMetadata {
         build_info::metadata()
     }

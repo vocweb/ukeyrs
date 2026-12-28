@@ -90,6 +90,27 @@ impl PlatformHost for MacPlatformHost {
         run_command("/usr/bin/open", &[url])
     }
 
+    fn open_installed_apps(&self) -> PlatformOutcome {
+        let Ok(exe) = std::env::current_exe() else {
+            return PlatformOutcome::Unavailable;
+        };
+        let mut package = exe.clone();
+        for ancestor in exe.ancestors() {
+            if ancestor.extension().is_some_and(|ext| ext == "app") {
+                package = ancestor.to_path_buf();
+                break;
+            }
+        }
+        self.reveal_config_file(&package)
+    }
+
+    fn open_notification_settings(&self) -> PlatformOutcome {
+        run_command(
+            "/usr/bin/open",
+            &["x-apple.systempreferences:com.apple.Notifications-Settings.extension"],
+        )
+    }
+
     fn app_metadata(&self) -> AppMetadata {
         build_info::metadata()
     }

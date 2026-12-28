@@ -7,8 +7,7 @@ use ukeyrs_platform::menu::{
     MenuAction, MenuCheckState, MenuEntry, MenuEntryAction, MenuNode, MenuPlatform, MenuSpec,
 };
 use ukeyrs_ui::app::{self, AppState, state};
-use ukeyrs_ui::i18n;
-use ukeyrs_ui::windows::{StartupTarget, open_startup_target};
+use ukeyrs_ui::windows::StartupTarget;
 
 type Handle = *mut c_void;
 const QUIT: u32 = 0xffff;
@@ -81,7 +80,7 @@ impl Popup {
             }
         }
         popup.append(SEPARATOR, 0, "")?;
-        popup.append(0, QUIT as usize, &i18n::translate("windows.quit"))?;
+        popup.append(0, QUIT as usize, &ukeyrs_ui::tr("lt_exit"))?;
         Some(popup)
     }
 }
@@ -107,9 +106,9 @@ extern "C" fn clicked(right: bool) {
 fn dispatch(cx: &mut App, action: MenuAction) {
     use MenuAction::*;
     match action {
-        OpenControlPanel => open_startup_target(cx, StartupTarget::Main),
-        OpenSettings => open_startup_target(cx, StartupTarget::Settings),
-        OpenAbout => open_startup_target(cx, StartupTarget::About),
+        OpenControlPanel => ukeyrs_ui::bridge::open_startup_target(cx, StartupTarget::Main),
+        OpenSettings => ukeyrs_ui::bridge::open_startup_target(cx, StartupTarget::Settings),
+        OpenAbout => ukeyrs_ui::bridge::open_startup_target(cx, StartupTarget::About),
         _ => {
             let result = app::update_config(cx, |config| match action {
                 ModeVietnamese => config.mode = InputMode::Vietnamese,
@@ -122,6 +121,7 @@ fn dispatch(cx: &mut App, action: MenuAction) {
             if result.is_err() {
                 app::reload_config_from_store(cx);
             }
+            ukeyrs_ui::bridge::sync_from_app(cx);
         }
     }
 }
@@ -160,7 +160,10 @@ pub(super) fn install(cx: &mut App) {
         let _watch = watch;
         while let Ok(event) = rx.recv().await {
             match event {
-                Event::Reload => cx.update(app::reload_config_from_store),
+                Event::Reload => cx.update(|cx| {
+                    app::reload_config_from_store(cx);
+                    ukeyrs_ui::bridge::sync_from_app(cx);
+                }),
                 Event::Open => cx.update(|cx| dispatch(cx, MenuAction::OpenControlPanel)),
                 Event::Menu => {
                     let spec = cx.update(|cx| {
