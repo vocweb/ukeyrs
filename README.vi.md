@@ -24,7 +24,7 @@ UKeyRs giúp bạn gõ tiếng Việt bằng Telex hoặc VNI trên macOS và Wi
 
 ## Cài bản dùng thử từ mã nguồn
 
-Bản macOS đang trong giai đoạn dùng thử. Bản Windows đã qua kiểm thử beta nội bộ trên Windows 10 x64. Cả hai đều chưa phải bản phát hành công khai có chữ ký số. Trên Linux, bạn có thể biên dịch các thành phần dùng chung nhưng chưa có bộ gõ để cài vào hệ thống.
+Bản macOS đang trong giai đoạn dùng thử. Bản Windows đã qua kiểm thử beta nội bộ trên Windows 10 x64. Cả hai đều chưa phải bản phát hành công khai có chữ ký số. Mỗi lần đẩy lên nhánh `master`, quy trình phát hành sẽ tạo bản xem trước chưa ký, ghi rõ trạng thái, tại [GitHub prereleases](https://github.com/vocweb/ukeyrs/releases) để thử nghiệm; đó không phải bản phát hành chính thức. Trên Linux, bạn có thể biên dịch các thành phần dùng chung nhưng chưa có bộ gõ để cài vào hệ thống.
 
 Cài Git và [rustup](https://rustup.rs/). Dự án dùng Rust 1.100.1. Sau khi tải mã nguồn, hãy chạy các lệnh tiếp theo trong thư mục `src/ukeyrs`:
 
@@ -54,7 +54,7 @@ rustup target add x86_64-pc-windows-msvc i686-pc-windows-msvc
 powershell -NoProfile -File .\tools\package\windows\build_installer.ps1 -UnsignedPreview
 ```
 
-Tìm tệp `*-UNSIGNED-PREVIEW.exe` trong `target/windows-installer/`. Chỉ chạy gói chưa ký này trong môi trường thử nghiệm cách ly. Không phát tán gói hoặc tắt các cơ chế bảo vệ của Windows. Mở UKeyRs từ menu Start, thêm bàn phím UKeyRs trong tùy chọn ngôn ngữ tiếng Việt nếu chưa có, rồi nhấn **Win+Space** để chọn. Xem cách kiểm tra và gỡ cài đặt trong [hướng dẫn cho Windows](src/ukeyrs/tools/package/windows/README.md).
+Tìm tệp `*-UNSIGNED-PREVIEW.exe` trong `target/windows-installer/`. Chỉ chạy bản chưa ký dựng cục bộ trong môi trường thử nghiệm cách ly. Không phát tán bản chưa ký dựng cục bộ hoặc tắt các cơ chế bảo vệ của Windows. Quy trình phát hành tự tạo bản xem trước chưa ký, ghi rõ trạng thái, tại GitHub prereleases chỉ để thử nghiệm. Mở UKeyRs từ menu Start, thêm bàn phím UKeyRs trong tùy chọn ngôn ngữ tiếng Việt nếu chưa có, rồi nhấn **Win+Space** để chọn. Xem cách kiểm tra và gỡ cài đặt trong [hướng dẫn cho Windows](src/ukeyrs/tools/package/windows/README.md).
 
 ## Gõ thử trong trình soạn thảo
 

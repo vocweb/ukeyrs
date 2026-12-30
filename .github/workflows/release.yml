@@ -1,0 +1,210 @@
+# Đóng gói bản xem trước macOS từ master khi chưa có chứng chỉ ký số.
+# 署名証明書がない間、master から macOS プレビュー版をパッケージ化する。
+name: Preview release
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-release
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: src/ukeyrs
+
+jobs:
+  metadata:
+    name: Resolve preview metadata
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
+      short_sha: ${{ steps.meta.outputs.short_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Read version and preview tag
+        id: meta
+        shell: bash
+        run: |
+          version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "invalid workspace version: $version" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=v${version}-preview.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+          echo "short_sha=${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+
+  macos-preview:
+    name: macOS unsigned preview
+    needs: metadata
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.1"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src/ukeyrs -> target
+      - name: Build ad-hoc preview bundles
+        run: bash tools/package/macos/build_trial_app.sh --no-install --output-dir "$RUNNER_TEMP/ukeyrs-macos"
+      - name: Stage preview archive
+        shell: bash
+        env:
+          VERSION: ${{ needs.metadata.outputs.version }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          arch="$(uname -m)"
+          name="UKeyRs-${VERSION}-macOS-${arch}-UNSIGNED-PREVIEW"
+          stage="$RUNNER_TEMP/${name}"
+          mkdir -p "$stage"
+          cp -R "$RUNNER_TEMP/ukeyrs-macos/UKeyRs.app" "$stage/"
+          cp -R "$RUNNER_TEMP/ukeyrs-macos/UKeyRsPanel.app" "$stage/"
+          cp ../../LICENSE ../../NOTICE "$stage/"
+          cp crates/ukeyrs-ui/assets/fonts/LICENSE-Inter.txt "$stage/"
+          cp tools/package/macos/install_preview.sh "$stage/"
+          chmod +x "$stage/install_preview.sh"
+          cat > "$stage/README.txt" <<EOF
+          UKeyRs ${VERSION} - macOS ${arch} - UNSIGNED PREVIEW
+
+          This build is ad-hoc signed and not notarized. macOS Gatekeeper may block
+          it until you allow it in System Settings > Privacy & Security. It is not
+          a signed release and is published for testing only.
+
+          Install for the current account:
+            bash install_preview.sh
+
+          Then open System Settings > Keyboard > Input Sources, add UKeyRs and
+          select it. If it does not appear, log out and back in.
+
+          Open UKeyRsPanel.app to change settings directly.
+          Remove it with:
+            launchctl bootout "gui/\$(id -u)/com.vocweb.inputmethod.ukeyrs" 2>/dev/null || true
+            rm -rf "\$HOME/Library/Input Methods/UKeyRs.app"
+            rm -f "\$HOME/Library/LaunchAgents/com.vocweb.inputmethod.ukeyrs.plist"
+
+          Commit: ${COMMIT}
+          Version: ${VERSION}
+          EOF
+          ditto -c -k --sequesterRsrc --keepParent "$stage" "$RUNNER_TEMP/${name}.zip"
+          cd "$RUNNER_TEMP"
+          shasum -a 256 "${name}.zip" > "${name}.zip.sha256"
+          shasum -a 256 -c "${name}.zip.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-preview
+          path: ${{ runner.temp }}/UKeyRs-*-UNSIGNED-PREVIEW.zip
+          if-no-files-found: error
+
+  windows-preview:
+    name: Windows unsigned preview
+    needs: metadata
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.1"
+          targets: x86_64-pc-windows-msvc,i686-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src/ukeyrs -> target
+          key: windows-preview
+      - name: Build unsigned preview installer
+        shell: powershell
+        run: |
+          $env:Path += ";${env:ProgramFiles(x86)}\Inno Setup 6"
+          ./tools/package/windows/build_installer.ps1 -UnsignedPreview
+      - name: Stage preview package
+        shell: powershell
+        env:
+          VERSION: ${{ needs.metadata.outputs.version }}
+        run: |
+          $exe = @(Get-ChildItem target/windows-installer/*/*-UNSIGNED-PREVIEW.exe -File)
+          if ($exe.Count -ne 1) { throw 'Expected exactly one unsigned installer.' }
+          $manifest = Get-Content "$($exe[0].DirectoryName)/build.json" -Raw | ConvertFrom-Json
+          if (!$manifest.unsignedPreview -or $manifest.commit -ne $env:GITHUB_SHA) {
+            throw 'Unexpected installer provenance.'
+          }
+          $digest = (Get-FileHash -LiteralPath $exe[0].FullName -Algorithm SHA256).Hash
+          if ((Get-Content -LiteralPath "$($exe[0].FullName).sha256") -ne "$digest  $($exe[0].Name)") {
+            throw 'Installer digest mismatch.'
+          }
+          $stage = Join-Path $env:RUNNER_TEMP 'windows-preview'
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item -LiteralPath $exe[0].FullName -Destination $stage
+          Copy-Item -LiteralPath "$($exe[0].DirectoryName)/build.json" -Destination (Join-Path $stage 'UKeyRs-windows-x64-x86-UNSIGNED-PREVIEW-build.json')
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-preview
+          path: |
+            ${{ runner.temp }}/windows-preview/*-UNSIGNED-PREVIEW.exe
+            ${{ runner.temp }}/windows-preview/UKeyRs-windows-x64-x86-UNSIGNED-PREVIEW-build.json
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub prerelease
+    needs: [metadata, macos-preview, windows-preview]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Verify and collect checksums
+        shell: bash
+        run: |
+          mkdir -p release-assets
+          cp artifacts/*.zip artifacts/*.exe artifacts/*-UNSIGNED-PREVIEW-build.json release-assets/
+          cd release-assets
+          ls -l
+          sha256sum *.zip *.exe > SHA256SUMS
+          cat SHA256SUMS
+      - name: Create GitHub prerelease
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.metadata.outputs.tag }}
+          VERSION: ${{ needs.metadata.outputs.version }}
+          SHORT_SHA: ${{ needs.metadata.outputs.short_sha }}
+        run: |
+          cat > notes.md <<EOF
+          **UNSIGNED PREVIEW** for commit \`${GITHUB_SHA}\` (\`${SHORT_SHA}\`), built automatically from \`master\`.
+
+          This is not a signed or notarized release. Use it only for testing.
+          macOS builds are ad-hoc signed and may be blocked by Gatekeeper.
+          Windows installers are unsigned and may trigger SmartScreen.
+
+          Assets:
+          - macOS ${VERSION} preview archive: unzip, read \`README.txt\`, then run \`bash install_preview.sh\`.
+          - Windows x64/x86 preview installer: verify its SHA-256 against \`SHA256SUMS\` before running.
+          - \`SHA256SUMS\`: checksums for all downloaded archives and installers.
+
+          Source: \`${GITHUB_SHA}\`. Build run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
+          EOF
+          gh release create "$TAG" release-assets/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "UKeyRs $VERSION unsigned preview ($SHORT_SHA)" \
+            --notes-file notes.md \
+            --prerelease \
+            --latest=false

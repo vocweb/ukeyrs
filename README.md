@@ -24,7 +24,7 @@ UKeyRs lets you type Vietnamese with Telex or VNI on macOS and Windows. If you o
 
 ## Try a local build
 
-The macOS build is a trial. The Windows build has passed internal beta checks on Windows 10 x64. Neither is a signed public release. Linux users can build the shared components, but there's no Linux input method to install yet.
+The macOS build is a trial. The Windows build has passed internal beta checks on Windows 10 x64. Neither is a signed public release. Pushes to `master` publish clearly marked unsigned preview builds as [GitHub prereleases](https://github.com/vocweb/ukeyrs/releases) for testing; they are not official releases. Linux users can build the shared components, but there's no Linux input method to install yet.
 
 Install Git and [rustup](https://rustup.rs/). The workspace pins Rust 1.100.1. Start here and run all subsequent commands from `src/ukeyrs`:
 
@@ -54,7 +54,7 @@ rustup target add x86_64-pc-windows-msvc i686-pc-windows-msvc
 powershell -NoProfile -File .\tools\package\windows\build_installer.ps1 -UnsignedPreview
 ```
 
-Find `*-UNSIGNED-PREVIEW.exe` under `target/windows-installer/`. Run it only in an isolated test environment. Don't redistribute it or disable Windows security checks. Open UKeyRs from Start, add the UKeyRs keyboard under Vietnamese language options if needed, then press **Win+Space** to select it. See the [Windows guide](src/ukeyrs/tools/package/windows/README.md) for verification and removal.
+Find `*-UNSIGNED-PREVIEW.exe` under `target/windows-installer/`. Run local unsigned builds only in an isolated test environment. Don't redistribute local unsigned builds or disable Windows security checks. The release workflow publishes its own clearly marked unsigned previews as GitHub prereleases for testing only. Open UKeyRs from Start, add the UKeyRs keyboard under Vietnamese language options if needed, then press **Win+Space** to select it. See the [Windows guide](src/ukeyrs/tools/package/windows/README.md) for verification and removal.
 
 ## Try it in a text editor
 

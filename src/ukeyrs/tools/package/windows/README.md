@@ -27,7 +27,7 @@ Use a trusted checkout, x64 PowerShell, Git, the workspace Rust toolchain, both 
 powershell -NoProfile -File tools\package\windows\build_installer.ps1 -UnsignedPreview
 ```
 
-**Unsigned preview is only for isolated local tests.** It uses both architectures, has no release signature or reviewed dependency notice bundle and cannot update a signed installation. Do not redistribute it. A successful build does not prove registration, compatibility, privacy or M3 acceptance.
+**Unsigned preview is only for isolated tests.** It uses both architectures, has no release signature or reviewed dependency notice bundle and cannot update a signed installation. Do not redistribute local unsigned builds. The repository's `Preview release` workflow builds clearly marked unsigned previews from `master` and publishes them as GitHub prereleases for testing only. A successful build does not prove registration, compatibility, privacy or M3 acceptance.
 
 For a local unsigned preview only, a trusted source archive can replace the Git checkout. Preserve the repository layout including `LICENSE` and `NOTICE` at the root and `src\ukeyrs` underneath. Without `.git`, `build.json` records `commit: null` and `dirty: true`. CI and signed builds reject such archives. The Windows installer CI job builds the preview and checks its commit and SHA-256 without installing or publishing it.
 
