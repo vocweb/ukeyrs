@@ -20,45 +20,79 @@ use gpui_kit::{
     *,
 };
 
+/// Bảng điều khiển chính, nơi đổi nhanh chế độ, kiểu gõ và bảng mã.
+/// メインの操作パネル。モード・入力方式・文字コードをすばやく切り替える。
 pub struct ControlPanel {
     method: Entity<Grouped>,
     charset: Entity<Grouped>,
     tone: Entity<Plain>,
 }
 impl ControlPanel {
+    /// Tạo bảng điều khiển và đồng bộ với cấu hình RAM hiện tại.
+    /// 操作パネルを生成し、現在の RAM 設定と同期する。
     pub fn new(_: &str, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let extended = prefs::extended(cx);
-        let method = cx.new(|cx| SelectState::new(grouped_items(&METHODS, METHODS_BASIC, extended), None, window, cx));
-        let charset =
-            cx.new(|cx| SelectState::new(grouped_items(&CHARSETS, CHARSETS_BASIC, extended), None, window, cx));
+        let method = cx.new(|cx| {
+            SelectState::new(
+                grouped_items(&METHODS, METHODS_BASIC, extended),
+                None,
+                window,
+                cx,
+            )
+        });
+        let charset = cx.new(|cx| {
+            SelectState::new(
+                grouped_items(&CHARSETS, CHARSETS_BASIC, extended),
+                None,
+                window,
+                cx,
+            )
+        });
         let tone = cx.new(|cx| SelectState::new(Vec::<SharedString>::new(), None, window, cx));
         cx.subscribe(&method, |_, _, event, cx| {
-            let SelectEvent::Confirm(Some(value)) = event else { return };
-            let Some(ix) = position(&METHODS, value) else { return };
+            let SelectEvent::Confirm(Some(value)) = event else {
+                return;
+            };
+            let Some(ix) = position(&METHODS, value) else {
+                return;
+            };
             prefs::update(cx, |p| p.method = ix);
         })
         .detach();
         cx.subscribe(&charset, |_, _, event, cx| {
-            let SelectEvent::Confirm(Some(value)) = event else { return };
-            let Some(ix) = position(&CHARSETS, value) else { return };
+            let SelectEvent::Confirm(Some(value)) = event else {
+                return;
+            };
+            let Some(ix) = position(&CHARSETS, value) else {
+                return;
+            };
             prefs::update(cx, |p| p.charset = ix);
         })
         .detach();
         cx.subscribe(&tone, |_, _, event, cx| {
-            let SelectEvent::Confirm(Some(value)) = event else { return };
-            let Some(ix) = position(&TONES, value) else { return };
+            let SelectEvent::Confirm(Some(value)) = event else {
+                return;
+            };
+            let Some(ix) = position(&TONES, value) else {
+                return;
+            };
             prefs::update(cx, |p| p.tone = ix);
         })
         .detach();
         // Cài đặt đổi giá trị thì bảng này đổi theo ngay.
-        cx.observe_global_in::<Prefs>(window, |this, window, cx| this.sync(window, cx)).detach();
+        cx.observe_global_in::<Prefs>(window, |this, window, cx| this.sync(window, cx))
+            .detach();
         // Trạng thái nguồn nhập đổi thì chiều cao cửa sổ đổi theo.
         cx.observe_global_in::<System>(window, |_, window, cx| {
             window.resize(router::control_panel_size(cx));
             cx.notify();
         })
         .detach();
-        let mut this = Self { method, charset, tone };
+        let mut this = Self {
+            method,
+            charset,
+            tone,
+        };
         this.sync(window, cx);
         this
     }
@@ -70,8 +104,16 @@ impl ControlPanel {
             s.set_selected_index(Some(grouped_index(prefs.method, METHODS_BASIC)), window, cx);
         });
         self.charset.update(cx, |s, cx| {
-            s.set_items(grouped_items(&CHARSETS, CHARSETS_BASIC, extended), window, cx);
-            s.set_selected_index(Some(grouped_index(prefs.charset, CHARSETS_BASIC)), window, cx);
+            s.set_items(
+                grouped_items(&CHARSETS, CHARSETS_BASIC, extended),
+                window,
+                cx,
+            );
+            s.set_selected_index(
+                Some(grouped_index(prefs.charset, CHARSETS_BASIC)),
+                window,
+                cx,
+            );
         });
         self.tone.update(cx, |s, cx| {
             s.set_items(TONES.map(tr).to_vec(), window, cx);
@@ -85,16 +127,26 @@ impl Render for ControlPanel {
         let active = cx.global::<System>().source_active;
         let extended = prefs::extended(cx);
         let prefs = prefs::get(cx).clone();
-        let row = |key: &str, field: AnyElement| h_flex().justify_between().gap_3().child(tr(key)).child(field);
+        let row = |key: &str, field: AnyElement| {
+            h_flex()
+                .justify_between()
+                .gap_3()
+                .child(tr(key))
+                .child(field)
+        };
         let field = |select: AnyElement| div().w(px(190.)).child(select).into_any_element();
         let status = tr(if active { "mp_on" } else { "mp_off" });
         let header = h_flex().gap_3().child(app_icon(44.)).child(
-            v_flex().gap_1().child(div().text_base().font_semibold().child(tr("app"))).child(
-                h_flex()
-                    .gap_2()
-                    .child(status_dot(active, cx))
-                    .child(LiveRegion::new("source-status", status).text_sm().text_color(cx.theme().muted_foreground)),
-            ),
+            v_flex()
+                .gap_1()
+                .child(div().text_base().font_semibold().child(tr("app")))
+                .child(
+                    h_flex().gap_2().child(status_dot(active, cx)).child(
+                        LiveRegion::new("source-status", status)
+                            .text_sm()
+                            .text_color(cx.theme().muted_foreground),
+                    ),
+                ),
         );
         let warning = (!active).then(|| {
             notice_with(
@@ -109,7 +161,12 @@ impl Render for ControlPanel {
                 h_flex()
                     .justify_between()
                     .child(muted(tr("g_mode"), cx))
-                    .child(h_flex().gap_2().child(muted(tr("mp_hotkey"), cx)).child(hotkey(cx))),
+                    .child(
+                        h_flex()
+                            .gap_2()
+                            .child(muted(tr("mp_hotkey"), cx))
+                            .child(hotkey(cx)),
+                    ),
             )
             .child(choice_bar(
                 "mode",
@@ -126,17 +183,32 @@ impl Render for ControlPanel {
             .fill()
             .child(row(
                 "t_method",
-                field(Select::new(&self.method).small().accessibility_label(tr("t_method")).into_any_element()),
+                field(
+                    Select::new(&self.method)
+                        .small()
+                        .accessibility_label(tr("t_method"))
+                        .into_any_element(),
+                ),
             ))
             .children(extended.then(|| {
                 row(
                     "p_charset",
-                    field(Select::new(&self.charset).small().accessibility_label(tr("p_charset")).into_any_element()),
+                    field(
+                        Select::new(&self.charset)
+                            .small()
+                            .accessibility_label(tr("p_charset"))
+                            .into_any_element(),
+                    ),
                 )
             }))
             .child(row(
                 "t_tone_pos",
-                field(Select::new(&self.tone).small().accessibility_label(tr("t_tone_pos")).into_any_element()),
+                field(
+                    Select::new(&self.tone)
+                        .small()
+                        .accessibility_label(tr("t_tone_pos"))
+                        .into_any_element(),
+                ),
             ))
             .child(row(
                 "mp_flex",
@@ -181,7 +253,14 @@ impl Render for ControlPanel {
                             .on_click(|_, _, cx| router::open(Kind::Settings, cx)),
                     ),
             );
-        let body = v_flex().p_5().gap_4().child(header).children(warning).child(mode).child(options).child(footer);
+        let body = v_flex()
+            .p_5()
+            .gap_4()
+            .child(header)
+            .children(warning)
+            .child(mode)
+            .child(options)
+            .child(footer);
         frame("mp_title", body, cx)
     }
 }

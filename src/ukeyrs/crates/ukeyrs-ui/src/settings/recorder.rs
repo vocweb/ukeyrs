@@ -8,7 +8,9 @@ use crate::{
     tr,
 };
 use gpui_kit::{
-    component::{ActiveTheme, Sizable, StyledExt as _, button::Button, h_flex, popover::Popover, v_flex},
+    component::{
+        ActiveTheme, Sizable, StyledExt as _, button::Button, h_flex, popover::Popover, v_flex,
+    },
     prelude::FluentBuilder as _,
     *,
 };
@@ -23,11 +25,24 @@ pub struct Recorder {
 impl Recorder {
     pub fn new(screen: &str, cx: &mut Context<Self>) -> Self {
         let (open, pressed, invalid): (bool, &[&'static str], bool) = match screen {
-            "settings-shortcuts-record" => (true, if OS == "macos" { &["⌃", "⌥"] } else { &["Ctrl", "Alt"] }, false),
+            "settings-shortcuts-record" => (
+                true,
+                if OS == "macos" {
+                    &["⌃", "⌥"]
+                } else {
+                    &["Ctrl", "Alt"]
+                },
+                false,
+            ),
             "settings-shortcuts-record-invalid" => (true, &["V"], true),
             _ => (false, &[], false),
         };
-        Self { open, pressed: pressed.iter().map(|k| (*k).into()).collect(), invalid, focus: cx.focus_handle() }
+        Self {
+            open,
+            pressed: pressed.iter().map(|k| (*k).into()).collect(),
+            invalid,
+            focus: cx.focus_handle(),
+        }
     }
     pub fn open(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.open = true;
@@ -84,14 +99,27 @@ fn modifier_labels(m: &Modifiers) -> Vec<SharedString> {
         .collect()
 }
 fn key_label(key: &str) -> SharedString {
-    if key == "space" { "Space".into() } else { key.to_uppercase().into() }
+    if key == "space" {
+        "Space".into()
+    } else {
+        key.to_uppercase().into()
+    }
 }
 
 /// Nút Ghi lại và popover bám vào nó.
 pub fn popover(recorder: &Entity<Recorder>, enabled: bool, cx: &App) -> impl IntoElement + use<> {
     let state = recorder.read(cx);
-    let (open, invalid, pressed, focus) = (state.open, state.invalid, state.pressed.clone(), state.focus.clone());
-    let color = if invalid { cx.theme().red } else { cx.theme().link };
+    let (open, invalid, pressed, focus) = (
+        state.open,
+        state.invalid,
+        state.pressed.clone(),
+        state.focus.clone(),
+    );
+    let color = if invalid {
+        cx.theme().red
+    } else {
+        cx.theme().link
+    };
     let field = div()
         .h(px(44.))
         .w_full()
@@ -106,11 +134,27 @@ pub fn popover(recorder: &Entity<Recorder>, enabled: bool, cx: &App) -> impl Int
         .gap_1()
         .child(keys(&pressed))
         .when(!invalid, |this| {
-            this.child(div().size(px(17.)).rounded(px(3.)).border_1().border_dashed().border_color(cx.theme().input))
+            this.child(
+                div()
+                    .size(px(17.))
+                    .rounded(px(3.))
+                    .border_1()
+                    .border_dashed()
+                    .border_color(cx.theme().input),
+            )
         });
-    let hint = if invalid { error_line(tr("es_hotkey"), cx) } else { muted(tr("d_rec_b"), cx) };
-    let (on_key, on_mods, turn_off, cancel, toggle) =
-        (recorder.clone(), recorder.clone(), recorder.clone(), recorder.clone(), recorder.clone());
+    let hint = if invalid {
+        error_line(tr("es_hotkey"), cx)
+    } else {
+        muted(tr("d_rec_b"), cx)
+    };
+    let (on_key, on_mods, turn_off, cancel, toggle) = (
+        recorder.clone(),
+        recorder.clone(),
+        recorder.clone(),
+        recorder.clone(),
+        recorder.clone(),
+    );
     let content = v_flex()
         .id("recorder")
         .track_focus(&focus)
@@ -146,9 +190,11 @@ pub fn popover(recorder: &Entity<Recorder>, enabled: bool, cx: &App) -> impl Int
                             turn_off.update(cx, |r, cx| r.close(cx));
                         }),
                 )
-                .child(small_button("record-cancel", "cancel").on_click(move |_, _, cx| {
-                    cancel.update(cx, |r, cx| r.close(cx));
-                })),
+                .child(
+                    small_button("record-cancel", "cancel").on_click(move |_, _, cx| {
+                        cancel.update(cx, |r, cx| r.close(cx));
+                    }),
+                ),
         );
     Popover::new("record-popover")
         .anchor(Anchor::TopRight)
@@ -157,8 +203,20 @@ pub fn popover(recorder: &Entity<Recorder>, enabled: bool, cx: &App) -> impl Int
         .track_focus(&focus)
         .on_open_change(move |open, window, cx| {
             let open = *open;
-            toggle.update(cx, |r, cx| if open { r.open(window, cx) } else { r.close(cx) });
+            toggle.update(cx, |r, cx| {
+                if open {
+                    r.open(window, cx)
+                } else {
+                    r.close(cx)
+                }
+            });
         })
-        .trigger(locked(Button::new("record").outline().small().label(tr("s_record")), enabled))
+        .trigger(locked(
+            Button::new("record")
+                .outline()
+                .small()
+                .label(tr("s_record")),
+            enabled,
+        ))
         .child(content)
 }

@@ -1,19 +1,36 @@
 //! Mở cửa sổ. Mỗi loại cửa sổ chỉ có một bản, mở lại thì đưa cửa sổ đang có lên trước.
 use crate::{
-    control_panel::ControlPanel, converter::Converter, custom_method::CustomMethod, dialogs, hud, licenses::Licenses,
-    onboarding::Onboarding, prefs::System, settings::SettingsWindow, toasts, tr, uninstall::Uninstall,
+    control_panel::ControlPanel, converter::Converter, custom_method::CustomMethod, dialogs, hud,
+    licenses::Licenses, onboarding::Onboarding, prefs::System, settings::SettingsWindow, toasts,
+    tr, uninstall::Uninstall,
 };
 use gpui_kit::{component::TitleBar, *};
 use std::collections::HashMap;
 
+/// Loại cửa sổ mà router có thể mở.
+/// ルーターが開けるウィンドウの種類。
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Kind {
+    /// Bảng điều khiển.
+    /// 操作パネル。
     ControlPanel,
+    /// Cài đặt.
+    /// 設定。
     Settings,
+    /// Chuyển mã.
+    /// 文字コード変換。
     Converter,
+    /// Kiểu gõ tự định nghĩa.
+    /// カスタム入力方式。
     CustomMethod,
+    /// Hướng dẫn bắt đầu.
+    /// 初回案内。
     Onboarding,
+    /// Thông báo bản quyền.
+    /// ライセンス表示。
     Licenses,
+    /// Hướng dẫn gỡ cài đặt.
+    /// アンインストール案内。
     Uninstall,
 }
 #[derive(Default)]
@@ -22,6 +39,8 @@ impl Global for Opened {}
 /// Yêu cầu một cửa sổ đang mở chuyển tới trang khác.
 pub struct Goto(pub String);
 impl Global for Goto {}
+/// Khởi tạo bảng cửa sổ đang mở.
+/// 開いているウィンドウの管理表を初期化する。
 pub fn init(cx: &mut App) {
     cx.set_global(Opened::default());
 }
@@ -48,8 +67,16 @@ pub fn refresh_window_titles(cx: &mut App) {
 
 /// Bảng điều khiển cao thêm khi có cảnh báo, thấp đi khi không có dòng Bảng mã.
 pub fn control_panel_size(cx: &App) -> Size<Pixels> {
-    let base = if crate::prefs::extended(cx) { 420. } else { 385. };
-    let warning = if cx.global::<System>().source_active { 0. } else { 80. };
+    let base = if crate::prefs::extended(cx) {
+        420.
+    } else {
+        385.
+    };
+    let warning = if cx.global::<System>().source_active {
+        0.
+    } else {
+        80.
+    };
     size(px(460.), px(base + warning))
 }
 /// Cỡ mở đầu và cỡ tối thiểu. Có cỡ tối thiểu nghĩa là cửa sổ đổi cỡ được.
@@ -77,13 +104,17 @@ fn title_key(kind: Kind) -> &'static str {
     }
 }
 
+/// Mở cửa sổ theo loại, nếu đã mở thì đưa lên trước.
+/// 種類に応じてウィンドウを開き、既に開いていれば前面へ出す。
 pub fn open(kind: Kind, cx: &mut App) {
     open_at(kind, "", cx);
 }
 /// `screen` chọn trang hoặc trạng thái mở đầu, để trống thì mở như bình thường.
 pub fn open_at(kind: Kind, screen: &str, cx: &mut App) {
     if let Some(handle) = cx.global::<Opened>().0.get(&kind).copied()
-        && handle.update(cx, |_, window, _| window.activate_window()).is_ok()
+        && handle
+            .update(cx, |_, window, _| window.activate_window())
+            .is_ok()
     {
         if !screen.is_empty() {
             cx.set_global(Goto(screen.to_string()));
@@ -94,7 +125,12 @@ pub fn open_at(kind: Kind, screen: &str, cx: &mut App) {
     let title = tr(title_key(kind));
     macro_rules! show {
         ($view:ident) => {
-            show(kind, title, move |window, cx| cx.new(|cx| $view::new(&screen, window, cx)), cx)
+            show(
+                kind,
+                title,
+                move |window, cx| cx.new(|cx| $view::new(&screen, window, cx)),
+                cx,
+            )
         };
     }
     match kind {
@@ -113,10 +149,13 @@ pub fn replace(kind: Kind, window: &mut Window, cx: &mut App) {
     window
         .spawn(cx, async move |cx| {
             loop {
-                cx.background_executor().timer(std::time::Duration::from_millis(30)).await;
+                cx.background_executor()
+                    .timer(std::time::Duration::from_millis(30))
+                    .await;
                 let closed = cx.update(|window, cx| {
                     let handle = cx.global::<Opened>().0.get(&kind).copied();
-                    let ready = handle.is_some_and(|handle| handle.update(cx, |_, _, _| ()).is_ok());
+                    let ready =
+                        handle.is_some_and(|handle| handle.update(cx, |_, _, _| ()).is_ok());
                     if ready {
                         window.remove_window();
                     }
@@ -181,7 +220,9 @@ fn after_open(kind: Kind, screen: &str, cx: &mut App) {
     let screen = screen.to_string();
     cx.spawn(async move |cx| {
         loop {
-            cx.background_executor().timer(std::time::Duration::from_millis(50)).await;
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(50))
+                .await;
             let handle = cx.update(|cx| cx.global::<Opened>().0.get(&kind).copied());
             let Some(handle) = handle else { continue };
             let _ = handle.update(cx, |_, window, cx| {

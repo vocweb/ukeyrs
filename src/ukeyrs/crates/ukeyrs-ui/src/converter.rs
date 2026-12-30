@@ -32,6 +32,8 @@ struct Output {
     lost: Vec<Range<usize>>,
 }
 
+/// Cửa sổ chuyển mã văn bản giữa các bảng mã.
+/// 文字コード間でテキストを変換するウィンドウ。
 pub struct Converter {
     focus: FocusHandle,
     source: Entity<TextareaState>,
@@ -46,21 +48,49 @@ pub struct Converter {
     shown: Option<usize>,
 }
 impl Converter {
+    /// Tạo cửa sổ chuyển mã theo màn hình mở đầu.
+    /// 初期画面に応じて変換ウィンドウを生成する。
     pub fn new(screen: &str, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let (text, to, strip, output) = match screen {
             "converter-loss" => {
                 let start = fixtures::LOSSY_RESULT.find('?').unwrap_or_default();
                 let lost = vec![start..start + 1, start + 1..start + 2];
-                (fixtures::LOSSY_SOURCE, 2, false, Output { text: fixtures::LOSSY_RESULT.into(), lost })
+                (
+                    fixtures::LOSSY_SOURCE,
+                    2,
+                    false,
+                    Output {
+                        text: fixtures::LOSSY_RESULT.into(),
+                        lost,
+                    },
+                )
             }
-            "converter-strip" => {
-                (fixtures::SAMPLE, 4, true, Output { text: fixtures::SAMPLE_PLAIN.into(), lost: vec![] })
-            }
+            "converter-strip" => (
+                fixtures::SAMPLE,
+                4,
+                true,
+                Output {
+                    text: fixtures::SAMPLE_PLAIN.into(),
+                    lost: vec![],
+                },
+            ),
             "" | "converter-empty" | "converter-clipboard" => ("", 4, false, Output::default()),
-            _ => (fixtures::SAMPLE, 4, false, Output { text: fixtures::SAMPLE_VIQR.into(), lost: vec![] }),
+            _ => (
+                fixtures::SAMPLE,
+                4,
+                false,
+                Output {
+                    text: fixtures::SAMPLE_VIQR.into(),
+                    lost: vec![],
+                },
+            ),
         };
-        let source =
-            cx.new(|cx| TextareaState::new(window, cx).rows(8).placeholder(tr("es_empty_src")).default_value(text));
+        let source = cx.new(|cx| {
+            TextareaState::new(window, cx)
+                .rows(8)
+                .placeholder(tr("es_empty_src"))
+                .default_value(text)
+        });
         let list = CHARSETS.map(tr).to_vec();
         let from = cx.new(|cx| SelectState::new(list.clone(), Some(IndexPath::new(0)), window, cx));
         let to = cx.new(|cx| SelectState::new(list, Some(IndexPath::new(to)), window, cx));
@@ -86,13 +116,17 @@ impl Converter {
         }
     }
     fn set_source(&mut self, text: SharedString, window: &mut Window, cx: &mut Context<Self>) {
-        self.source.update(cx, |s, cx| s.set_value(text, window, cx));
+        self.source
+            .update(cx, |s, cx| s.set_value(text, window, cx));
         self.output = Output::default();
         self.shown = None;
         cx.notify();
     }
     fn paste(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let text = cx.read_from_clipboard().and_then(|item| item.text()).filter(|text| !text.is_empty());
+        let text = cx
+            .read_from_clipboard()
+            .and_then(|item| item.text())
+            .filter(|text| !text.is_empty());
         match text {
             Some(text) => {
                 self.empty_clipboard = false;
@@ -106,9 +140,14 @@ impl Converter {
     }
     /// Đổi chỗ hai bảng mã, đưa kết quả thành văn bản nguồn.
     fn swap(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let (from, to) = (self.from.read(cx).selected_index(cx), self.to.read(cx).selected_index(cx));
-        self.from.update(cx, |s, cx| s.set_selected_index(to, window, cx));
-        self.to.update(cx, |s, cx| s.set_selected_index(from, window, cx));
+        let (from, to) = (
+            self.from.read(cx).selected_index(cx),
+            self.to.read(cx).selected_index(cx),
+        );
+        self.from
+            .update(cx, |s, cx| s.set_selected_index(to, window, cx));
+        self.to
+            .update(cx, |s, cx| s.set_selected_index(from, window, cx));
         let text = self.output.text.clone();
         if !text.is_empty() {
             self.set_source(text, window, cx);
@@ -116,10 +155,21 @@ impl Converter {
     }
     fn convert(&mut self, cx: &mut Context<Self>) {
         let source = self.source.read(cx).value().to_string();
-        let from = self.from.read(cx).selected_index(cx).map_or(0, |index| index.row);
-        let to = self.to.read(cx).selected_index(cx).map_or(0, |index| index.row);
+        let from = self
+            .from
+            .read(cx)
+            .selected_index(cx)
+            .map_or(0, |index| index.row);
+        let to = self
+            .to
+            .read(cx)
+            .selected_index(cx)
+            .map_or(0, |index| index.row);
         let result = crate::convert::convert(&source, from, to, self.strip, self.nfc);
-        self.output = Output { text: result.text.into(), lost: result.lost };
+        self.output = Output {
+            text: result.text.into(),
+            lost: result.lost,
+        };
         self.shown = None;
         cx.notify();
     }
@@ -154,7 +204,9 @@ impl Converter {
             .border_color(cx.theme().input)
             .bg(cx.theme().input_background())
             .overflow_y_scroll()
-            .when(!self.strip, |this| this.font_family(cx.theme().mono_font_family.clone()))
+            .when(!self.strip, |this| {
+                this.font_family(cx.theme().mono_font_family.clone())
+            })
             .child(text)
             .into_any_element()
     }
@@ -165,13 +217,23 @@ impl Converter {
         if self.output.lost.is_empty() {
             return notice("loss-note", false, None, tr("cv_loss"), cx).into_any_element();
         }
-        let charset = self.to.read(cx).selected_value().cloned().unwrap_or_default();
-        let title = trn("es_loss_t", self.output.lost.len(), &[("charset", &charset)]);
-        let show = small_button("show-lost", "es_loss_show").on_click(cx.listener(|this, _, _, cx| {
-            // Mỗi lần nhấn tới ký tự lỗi kế tiếp, hết thì quay lại ký tự đầu.
-            this.shown = Some(this.shown.map_or(0, |ix| (ix + 1) % this.output.lost.len()));
-            cx.notify();
-        }));
+        let charset = self
+            .to
+            .read(cx)
+            .selected_value()
+            .cloned()
+            .unwrap_or_default();
+        let title = trn(
+            "es_loss_t",
+            self.output.lost.len(),
+            &[("charset", &charset)],
+        );
+        let show =
+            small_button("show-lost", "es_loss_show").on_click(cx.listener(|this, _, _, cx| {
+                // Mỗi lần nhấn tới ký tự lỗi kế tiếp, hết thì quay lại ký tự đầu.
+                this.shown = Some(this.shown.map_or(0, |ix| (ix + 1) % this.output.lost.len()));
+                cx.notify();
+            }));
         notice_with(notice("loss", true, Some(title), tr("es_loss_b"), cx), show).into_any_element()
     }
 }
@@ -186,13 +248,21 @@ impl Render for Converter {
                 .min_w_0()
                 .h_full()
                 .gap_2()
-                .child(h_flex().justify_between().child(muted(tr(label), cx).font_semibold()).child(muted(count, cx)))
+                .child(
+                    h_flex()
+                        .justify_between()
+                        .child(muted(tr(label), cx).font_semibold())
+                        .child(muted(count, cx)),
+                )
                 .child(area)
                 .child(actions)
         };
-        let target = div()
-            .w(px(200.))
-            .child(Select::new(&self.to).small().accessibility_label(tr("cv_to")).disabled(self.strip));
+        let target = div().w(px(200.)).child(
+            Select::new(&self.to)
+                .small()
+                .accessibility_label(tr("cv_to"))
+                .disabled(self.strip),
+        );
         let toolbar = v_flex()
             .p_4()
             .gap_3()
@@ -203,7 +273,13 @@ impl Render for Converter {
                 h_flex()
                     .gap_2()
                     .child(muted(tr("cv_from"), cx))
-                    .child(div().w(px(200.)).child(Select::new(&self.from).small().accessibility_label(tr("cv_from"))))
+                    .child(
+                        div().w(px(200.)).child(
+                            Select::new(&self.from)
+                                .small()
+                                .accessibility_label(tr("cv_from")),
+                        ),
+                    )
                     .child(
                         icon_button("swap", IconName::ArrowLeftRight, "cv_swap")
                             .disabled(self.strip)
@@ -215,18 +291,26 @@ impl Render for Converter {
             .child(
                 h_flex()
                     .gap_5()
-                    .child(Checkbox::new("strip").small().label(tr("cv_strip")).checked(self.strip).on_change(
-                        cx.listener(|this, on, _, cx| {
-                            this.strip = *on;
-                            cx.notify();
-                        }),
-                    ))
-                    .child(Checkbox::new("nfc").small().label(tr("cv_nfc")).checked(self.nfc).on_change(cx.listener(
-                        |this, on, _, cx| {
-                            this.nfc = *on;
-                            cx.notify();
-                        },
-                    ))),
+                    .child(
+                        Checkbox::new("strip")
+                            .small()
+                            .label(tr("cv_strip"))
+                            .checked(self.strip)
+                            .on_change(cx.listener(|this, on, _, cx| {
+                                this.strip = *on;
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        Checkbox::new("nfc")
+                            .small()
+                            .label(tr("cv_nfc"))
+                            .checked(self.nfc)
+                            .on_change(cx.listener(|this, on, _, cx| {
+                                this.nfc = *on;
+                                cx.notify();
+                            })),
+                    ),
             );
         let source_actions = h_flex()
             .gap_2()
@@ -239,7 +323,9 @@ impl Render for Converter {
                 small_button("clear", "cv_clear")
                     .icon(IconName::X)
                     .disabled(empty)
-                    .on_click(cx.listener(|this, _, window, cx| this.set_source("".into(), window, cx))),
+                    .on_click(
+                        cx.listener(|this, _, window, cx| this.set_source("".into(), window, cx)),
+                    ),
             );
         let source_actions = v_flex()
             .gap_2()
@@ -260,10 +346,19 @@ impl Render for Converter {
             .child(pane(
                 "cv_src",
                 counter(&source),
-                div().flex_1().min_h_0().child(Textarea::new(&self.source).h_full()).into_any_element(),
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .child(Textarea::new(&self.source).h_full())
+                    .into_any_element(),
                 source_actions,
             ))
-            .child(pane("cv_out", counter(&self.output.text), self.result(cx), result_actions));
+            .child(pane(
+                "cv_out",
+                counter(&self.output.text),
+                self.result(cx),
+                result_actions,
+            ));
         let footer = h_flex()
             .px_4()
             .py_2()
@@ -274,7 +369,11 @@ impl Render for Converter {
             .child(
                 h_flex()
                     .gap_2()
-                    .child(Icon::new(IconName::Lock).small().text_color(cx.theme().muted_foreground))
+                    .child(
+                        Icon::new(IconName::Lock)
+                            .small()
+                            .text_color(cx.theme().muted_foreground),
+                    )
                     .child(muted(tr("cv_status"), cx)),
             )
             .child(
@@ -286,8 +385,12 @@ impl Render for Converter {
                     .on_click(cx.listener(|this, _, _, cx| this.convert(cx))),
             );
         let status = self.status(cx);
-        let body =
-            v_flex().size_full().child(toolbar).child(panes).child(div().px_4().pb_4().child(status)).child(footer);
+        let body = v_flex()
+            .size_full()
+            .child(toolbar)
+            .child(panes)
+            .child(div().px_4().pb_4().child(status))
+            .child(footer);
         frame("cv_title", body, cx)
             .key_context(CONVERTER)
             .track_focus(&self.focus)

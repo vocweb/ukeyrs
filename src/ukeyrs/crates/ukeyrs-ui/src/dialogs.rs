@@ -55,12 +55,19 @@ fn show(
             .enumerate()
             .map(|(ix, (key, variant, run))| {
                 let run = run.clone();
-                let button = Button::new(*key).label(tr(key)).with_variant(*variant).on_click(move |_, window, cx| {
-                    window.close_dialog(cx);
-                    run(window, cx);
-                });
+                let button = Button::new(*key)
+                    .label(tr(key))
+                    .with_variant(*variant)
+                    .on_click(move |_, window, cx| {
+                        window.close_dialog(cx);
+                        run(window, cx);
+                    });
                 let button = if ix == 0 { button } else { button.outline() };
-                if ix == last { button.track_focus(&safe) } else { button }
+                if ix == last {
+                    button.track_focus(&safe)
+                } else {
+                    button
+                }
             })
             .collect::<Vec<_>>();
         if !cfg!(target_os = "windows") {
@@ -86,15 +93,52 @@ fn show(
     }
 }
 
-pub fn conflict(retry: impl Fn(&mut Window, &mut App) + 'static, window: &mut Window, cx: &mut App) {
-    let buttons =
-        vec![("d_choose", ButtonVariant::Primary, action(retry)), ("cancel", ButtonVariant::Default, nothing())];
-    show(Icons::Warning, tr("d_conflict_h"), tr("d_conflict_b"), buttons, false, window, cx);
+/// Hàm thử lại do hộp thoại gọi; trả về true khi thao tác thành công.
+/// ダイアログが呼ぶ再試行処理。成功時に true を返す。
+pub type Retry = Rc<dyn Fn(&mut Window, &mut App) -> bool>;
+
+/// Hộp xung đột phím tắt, cho phép chọn lại phím khác.
+/// ショートカット競合ダイアログ。別のキーを選び直せる。
+pub fn conflict(
+    retry: impl Fn(&mut Window, &mut App) + 'static,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let buttons = vec![
+        ("d_choose", ButtonVariant::Primary, action(retry)),
+        ("cancel", ButtonVariant::Default, nothing()),
+    ];
+    show(
+        Icons::Warning,
+        tr("d_conflict_h"),
+        tr("d_conflict_b"),
+        buttons,
+        false,
+        window,
+        cx,
+    );
 }
-pub fn delete_macro(abbr: &str, remove: impl Fn(&mut Window, &mut App) + 'static, window: &mut Window, cx: &mut App) {
-    let buttons =
-        vec![("d_delete", ButtonVariant::Danger, action(remove)), ("cancel", ButtonVariant::Default, nothing())];
-    show(Icons::Delete, trv("d_del_h", &[("abbr", abbr)]), tr("d_del_b"), buttons, true, window, cx);
+/// Hộp xác nhận xóa một dòng gõ tắt.
+/// 省略入力行の削除確認ダイアログ。
+pub fn delete_macro(
+    abbr: &str,
+    remove: impl Fn(&mut Window, &mut App) + 'static,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let buttons = vec![
+        ("d_delete", ButtonVariant::Danger, action(remove)),
+        ("cancel", ButtonVariant::Default, nothing()),
+    ];
+    show(
+        Icons::Delete,
+        trv("d_del_h", &[("abbr", abbr)]),
+        tr("d_del_b"),
+        buttons,
+        true,
+        window,
+        cx,
+    );
 }
 /// Tệp gõ tắt sai định dạng. Không dòng nào được nhập.
 pub fn import_failed(
@@ -109,7 +153,15 @@ pub fn import_failed(
         ("cancel", ButtonVariant::Default, nothing()),
     ];
     let body = trv("d_imp_b", &[("file", file), ("line", &line.to_string())]);
-    show(Icons::Warning, tr("d_imp_h"), body, buttons, false, window, cx);
+    show(
+        Icons::Warning,
+        tr("d_imp_h"),
+        body,
+        buttons,
+        false,
+        window,
+        cx,
+    );
 }
 /// Tệp nhập có viết tắt trùng danh sách hiện có.
 pub fn import_duplicates(
@@ -119,7 +171,12 @@ pub fn import_duplicates(
     window: &mut Window,
     cx: &mut App,
 ) {
-    let mut list = abbrs.iter().take(3).map(|a| format!("“{a}”")).collect::<Vec<_>>().join(", ");
+    let mut list = abbrs
+        .iter()
+        .take(3)
+        .map(|a| format!("“{a}”"))
+        .collect::<Vec<_>>()
+        .join(", ");
     if abbrs.len() > 3 {
         list.push('…');
     }
@@ -129,8 +186,18 @@ pub fn import_duplicates(
         ("cancel", ButtonVariant::Default, nothing()),
     ];
     let title = trn("d_dup_h", abbrs.len(), &[]);
-    show(Icons::Warning, title, trv("d_dup_b", &[("list", &list)]), buttons, false, window, cx);
+    show(
+        Icons::Warning,
+        title,
+        trv("d_dup_b", &[("list", &list)]),
+        buttons,
+        false,
+        window,
+        cx,
+    );
 }
+/// Hộp báo xuất tệp gõ tắt thất bại, cho phép thử lại.
+/// 省略入力の書き出し失敗ダイアログ。再試行できる。
 pub fn export_failed(
     retry: impl Fn(&mut Window, &mut App) + 'static,
     window: &mut Window,
@@ -140,39 +207,68 @@ pub fn export_failed(
         ("d_exp_ok", ButtonVariant::Primary, action(retry)),
         ("cancel", ButtonVariant::Default, nothing()),
     ];
-    show(Icons::Warning, tr("d_exp_h"), tr("d_exp_b"), buttons, false, window, cx);
+    show(
+        Icons::Warning,
+        tr("d_exp_h"),
+        tr("d_exp_b"),
+        buttons,
+        false,
+        window,
+        cx,
+    );
 }
 /// Tệp cấu hình hỏng. Hiện khi mở Cài đặt, một lần cho mỗi tệp lỗi.
 pub fn config_damaged(window: &mut Window, cx: &mut App) {
     let buttons = vec![
         ("ok", ButtonVariant::Primary, nothing()),
-        ("d_cfg_show", ButtonVariant::Default, action(|_, cx| crate::bridge::reveal_config(cx))),
+        (
+            "d_cfg_show",
+            ButtonVariant::Default,
+            action(|_, cx| crate::bridge::reveal_config(cx)),
+        ),
     ];
-    show(Icons::Warning, tr("d_cfg_h"), tr("d_cfg_b"), buttons, false, window, cx);
+    show(
+        Icons::Warning,
+        tr("d_cfg_h"),
+        tr("d_cfg_b"),
+        buttons,
+        false,
+        window,
+        cx,
+    );
 }
+/// Hộp báo không lưu được cấu hình, có nút thử lại.
+/// 設定を保存できないことを伝えるダイアログ。再試行できる。
 pub fn save_failed(window: &mut Window, cx: &mut App) {
-    let retry: Rc<dyn Fn(&mut Window, &mut App) -> bool> =
-        Rc::new(|_, cx| crate::bridge::retry_save(cx).is_ok());
+    let retry: Retry = Rc::new(|_, cx| crate::bridge::retry_save(cx).is_ok());
     save_failed_with(retry, window, cx);
 }
 
 /// Hộp lỗi lưu với thao tác thử lại riêng; thử lại lỗi thì mở lại hộp.
 /// 保存エラーダイアログ。再試行用の処理を受け取り、失敗時は再表示する。
-pub fn save_failed_with(
-    retry: Rc<dyn Fn(&mut Window, &mut App) -> bool>,
-    window: &mut Window,
-    cx: &mut App,
-) {
+pub fn save_failed_with(retry: Retry, window: &mut Window, cx: &mut App) {
     let again = retry.clone();
     let buttons = vec![
-        ("retry", ButtonVariant::Primary, action(move |window, cx| {
-            if !retry(window, cx) {
-                save_failed_with(again.clone(), window, cx);
-            }
-        })),
+        (
+            "retry",
+            ButtonVariant::Primary,
+            action(move |window, cx| {
+                if !retry(window, cx) {
+                    save_failed_with(again.clone(), window, cx);
+                }
+            }),
+        ),
         ("close", ButtonVariant::Default, nothing()),
     ];
-    show(Icons::Warning, tr("d_disk_h"), tr("d_disk_b"), buttons, false, window, cx);
+    show(
+        Icons::Warning,
+        tr("d_disk_h"),
+        tr("d_disk_b"),
+        buttons,
+        false,
+        window,
+        cx,
+    );
 }
 /// Nhấn Enter khi phím vừa gán đang dùng cho dấu khác.
 pub fn reassign(
@@ -183,10 +279,20 @@ pub fn reassign(
     window: &mut Window,
     cx: &mut App,
 ) {
-    let buttons =
-        vec![("d_reassign", ButtonVariant::Primary, action(run)), ("cancel", ButtonVariant::Default, nothing())];
+    let buttons = vec![
+        ("d_reassign", ButtonVariant::Primary, action(run)),
+        ("cancel", ButtonVariant::Default, nothing()),
+    ];
     let args = [("key", key), ("old", old_mark), ("new", new_mark)];
-    show(Icons::Info, trv("d_custom_h", &args), trv("d_custom_b", &args), buttons, false, window, cx);
+    show(
+        Icons::Info,
+        trv("d_custom_h", &args),
+        trv("d_custom_b", &args),
+        buttons,
+        false,
+        window,
+        cx,
+    );
 }
 /// Đóng cửa sổ kiểu gõ khi còn thay đổi chưa lưu.
 pub fn unsaved(
@@ -200,7 +306,15 @@ pub fn unsaved(
         ("d_uns_no", ButtonVariant::Default, action(discard)),
         ("cancel", ButtonVariant::Default, nothing()),
     ];
-    show(Icons::Info, tr("d_uns_h"), tr("d_uns_b"), buttons, false, window, cx);
+    show(
+        Icons::Info,
+        tr("d_uns_h"),
+        tr("d_uns_b"),
+        buttons,
+        false,
+        window,
+        cx,
+    );
 }
 
 /// Cửa sổ sở hữu từng hộp thoại.

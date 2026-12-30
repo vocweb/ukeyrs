@@ -39,6 +39,8 @@ const HORN: usize = 6;
 const BREVE: usize = 7;
 const CLEAR: usize = 9;
 
+/// Cửa sổ định nghĩa kiểu gõ tự định nghĩa cho tính năng Mở rộng.
+/// 拡張機能のカスタム入力方式を定義するウィンドウ。
 pub struct CustomMethod {
     focus: FocusHandle,
     base: Entity<Plain>,
@@ -48,6 +50,8 @@ pub struct CustomMethod {
     saved: Vec<String>,
 }
 impl CustomMethod {
+    /// Tạo cửa sổ từ màn hình mở đầu và dữ liệu đã lưu.
+    /// 初期画面と保存済みデータからウィンドウを生成する。
     pub fn new(screen: &str, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let bases = METHODS[..2].iter().map(|k| tr(k)).collect::<Vec<_>>();
         let sample = !screen.is_empty();
@@ -65,7 +69,9 @@ impl CustomMethod {
             .unwrap_or_else(|| MARKS.iter().map(|m| m.1.to_string()).collect());
         let base = cx.new(|cx| SelectState::new(bases, Some(IndexPath::new(base_ix)), window, cx));
         cx.subscribe_in(&base, window, |this, _, event, window, cx| {
-            let SelectEvent::Confirm(Some(value)) = event else { return };
+            let SelectEvent::Confirm(Some(value)) = event else {
+                return;
+            };
             this.base_ix = position(&METHODS, value).unwrap_or(0);
             this.reset(window, cx);
         })
@@ -75,15 +81,21 @@ impl CustomMethod {
             .enumerate()
             .map(|(ix, _)| {
                 // Màn chụp mở ở trạng thái Bỏ dấu trùng phím với Sắc.
-                let value = if sample && ix == CLEAR { "s".to_string() } else { saved[ix].clone() };
+                let value = if sample && ix == CLEAR {
+                    "s".to_string()
+                } else {
+                    saved[ix].clone()
+                };
                 let input = cx.new(|cx| InputState::new(window, cx).default_value(value));
-                cx.subscribe_in(&input, window, move |this: &mut Self, _, event: &InputEvent, window, cx| {
-                    match event {
+                cx.subscribe_in(
+                    &input,
+                    window,
+                    move |this: &mut Self, _, event: &InputEvent, window, cx| match event {
                         InputEvent::Change => cx.notify(),
                         InputEvent::PressEnter { .. } => this.confirm_key(ix, window, cx),
                         _ => {}
-                    }
-                })
+                    },
+                )
                 .detach();
                 input
             })
@@ -103,10 +115,20 @@ impl CustomMethod {
         });
         let focus = cx.focus_handle();
         focus.focus(window, cx);
-        Self { focus, base, base_ix, keys, trial, saved }
+        Self {
+            focus,
+            base,
+            base_ix,
+            keys,
+            trial,
+            saved,
+        }
     }
     fn values(&self, cx: &App) -> Vec<String> {
-        self.keys.iter().map(|k| k.read(cx).value().to_lowercase()).collect()
+        self.keys
+            .iter()
+            .map(|k| k.read(cx).value().to_lowercase())
+            .collect()
     }
     fn dirty(&self, cx: &App) -> bool {
         self.values(cx) != self.saved
@@ -117,14 +139,18 @@ impl CustomMethod {
         let words = values[ix].split_whitespace().collect::<Vec<_>>();
         (0..ix).find(|other| {
             !(matches!(*other, HORN | BREVE) && matches!(ix, HORN | BREVE))
-                && values[*other].split_whitespace().any(|w| words.contains(&w))
+                && values[*other]
+                    .split_whitespace()
+                    .any(|w| words.contains(&w))
         })
     }
     fn valid(&self, cx: &App) -> bool {
         (0..MARKS.len()).all(|ix| self.conflict(ix, cx).is_none())
     }
     fn confirm_key(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(other) = self.conflict(ix, cx) else { return };
+        let Some(other) = self.conflict(ix, cx) else {
+            return;
+        };
         let old = self.keys[other].clone();
         let key = self.values(cx)[ix].clone();
         dialogs::reassign(
@@ -153,18 +179,17 @@ impl CustomMethod {
         if crate::bridge::save_custom_method(cx, base, keys.clone()).is_err() {
             let this = cx.entity();
             let retry_keys = keys;
-            let retry: std::rc::Rc<dyn Fn(&mut Window, &mut App) -> bool> =
-                std::rc::Rc::new(move |window, cx| {
-                    let ok = crate::bridge::retry_save(cx).is_ok();
-                    if ok {
-                        let _ = this.update(cx, |this, cx| {
-                            this.saved = retry_keys.clone();
-                            cx.notify();
-                        });
-                        toasts::show(Toast::MethodSaved, window, cx);
-                    }
-                    ok
-                });
+            let retry: dialogs::Retry = std::rc::Rc::new(move |window, cx| {
+                let ok = crate::bridge::retry_save(cx).is_ok();
+                if ok {
+                    this.update(cx, |this, cx| {
+                        this.saved = retry_keys.clone();
+                        cx.notify();
+                    });
+                    toasts::show(Toast::MethodSaved, window, cx);
+                }
+                ok
+            });
             dialogs::save_failed_with(retry, window, cx);
             return false;
         }
@@ -197,37 +222,58 @@ impl Render for CustomMethod {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let values = self.values(cx);
         let base = tr(METHODS[self.base_ix]);
-        let head = TableHeader::new().child(
-            TableRow::new().children(["cm_mark", "cm_key", "cm_sample"].map(|key| TableHead::new().child(tr(key)))),
-        );
-        let rows = MARKS.iter().enumerate().map(|(ix, (name, _, _, from, to))| {
-            let conflict = self.conflict(ix, cx);
-            let input =
-                Input::new(&self.keys[ix]).small().when(conflict.is_some(), |input| input.border_color(cx.theme().red));
-            let last = match conflict {
-                Some(other) => error_line(trv("cm_conflict", &[("mark", &tr(MARKS[other].0))]), cx),
-                None => {
-                    // Phím nhân đôi như aa hoặc dd thay cho chữ gốc, phím khác đứng sau chữ gốc.
-                    let key = values[ix].split_whitespace().next().unwrap_or_default();
-                    let typed = if key.starts_with(from) { key.to_string() } else { format!("{from}{key}") };
-                    let text =
-                        if from.is_empty() || key.is_empty() { String::new() } else { format!("{typed} → {to}") };
-                    muted(text, cx).font_family(cx.theme().mono_font_family.clone())
-                }
-            };
-            TableRow::new()
-                .child(TableCell::new().child(tr(name)))
-                .child(TableCell::new().child(div().w(px(96.)).child(input)))
-                .child(TableCell::new().child(last))
-        });
-        let table = Table::new().small().child(head).child(TableBody::new().children(rows.collect::<Vec<_>>()));
+        let head = TableHeader::new().child(TableRow::new().children(
+            ["cm_mark", "cm_key", "cm_sample"].map(|key| TableHead::new().child(tr(key))),
+        ));
+        let rows = MARKS
+            .iter()
+            .enumerate()
+            .map(|(ix, (name, _, _, from, to))| {
+                let conflict = self.conflict(ix, cx);
+                let input = Input::new(&self.keys[ix])
+                    .small()
+                    .when(conflict.is_some(), |input| {
+                        input.border_color(cx.theme().red)
+                    });
+                let last = match conflict {
+                    Some(other) => {
+                        error_line(trv("cm_conflict", &[("mark", &tr(MARKS[other].0))]), cx)
+                    }
+                    None => {
+                        // Phím nhân đôi như aa hoặc dd thay cho chữ gốc, phím khác đứng sau chữ gốc.
+                        let key = values[ix].split_whitespace().next().unwrap_or_default();
+                        let typed = if key.starts_with(from) {
+                            key.to_string()
+                        } else {
+                            format!("{from}{key}")
+                        };
+                        let text = if from.is_empty() || key.is_empty() {
+                            String::new()
+                        } else {
+                            format!("{typed} → {to}")
+                        };
+                        muted(text, cx).font_family(cx.theme().mono_font_family.clone())
+                    }
+                };
+                TableRow::new()
+                    .child(TableCell::new().child(tr(name)))
+                    .child(TableCell::new().child(div().w(px(96.)).child(input)))
+                    .child(TableCell::new().child(last))
+            });
+        let table = Table::new()
+            .small()
+            .child(head)
+            .child(TableBody::new().children(rows.collect::<Vec<_>>()));
         let top = h_flex()
             .justify_between()
             .child(
-                h_flex()
-                    .gap_2()
-                    .child(muted(tr("cm_base"), cx))
-                    .child(div().w(px(140.)).child(Select::new(&self.base).small().accessibility_label(tr("cm_base")))),
+                h_flex().gap_2().child(muted(tr("cm_base"), cx)).child(
+                    div().w(px(140.)).child(
+                        Select::new(&self.base)
+                            .small()
+                            .accessibility_label(tr("cm_base")),
+                    ),
+                ),
             )
             .child(
                 Button::new("reset")
@@ -254,7 +300,10 @@ impl Render for CustomMethod {
             .justify_end()
             .border_t_1()
             .border_color(cx.theme().border)
-            .child(small_button("cancel", "cancel").on_click(cx.listener(|this, _, window, cx| this.close(window, cx))))
+            .child(
+                small_button("cancel", "cancel")
+                    .on_click(cx.listener(|this, _, window, cx| this.close(window, cx))),
+            )
             .child(
                 Button::new("save")
                     .primary()
@@ -265,8 +314,12 @@ impl Render for CustomMethod {
                         let _ = this.save(window, cx);
                     })),
             );
-        frame("cm_title", v_flex().size_full().child(content).child(footer), cx)
-            .track_focus(&self.focus)
-            .on_action(cx.listener(|this, _: &CloseWindow, window, cx| this.close(window, cx)))
+        frame(
+            "cm_title",
+            v_flex().size_full().child(content).child(footer),
+            cx,
+        )
+        .track_focus(&self.focus)
+        .on_action(cx.listener(|this, _: &CloseWindow, window, cx| this.close(window, cx)))
     }
 }

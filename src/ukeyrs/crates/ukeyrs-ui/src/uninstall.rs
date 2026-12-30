@@ -6,15 +6,23 @@ use gpui_kit::{
     *,
 };
 
+/// Cửa sổ hướng dẫn gỡ cài đặt.
+/// アンインストール手順を表示するウィンドウ。
 pub struct Uninstall;
 impl Uninstall {
+    /// Tạo cửa sổ gỡ cài đặt.
+    /// アンインストールウィンドウを生成する。
     pub fn new(_: &str, _: &mut Window, _: &mut Context<Self>) -> Self {
         Self
     }
 }
 impl Render for Uninstall {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let package_icon = if cfg!(target_os = "linux") { IconName::Copy } else { IconName::FolderOpen };
+        let package_icon = if cfg!(target_os = "linux") {
+            IconName::Copy
+        } else {
+            IconName::FolderOpen
+        };
         let link = |id, key: &str, icon| -> Button { small_button(id, key).icon(icon) };
         let actions = h_flex()
             .gap_2()

@@ -41,7 +41,7 @@ fn glyph(row: &CharsetRow, charset: usize) -> &'static str {
 fn encode_char(ch: char, charset: usize) -> Option<&'static str> {
     rows()
         .iter()
-        .find(|row| row.0.chars().next() == Some(ch))
+        .find(|row| row.0.starts_with(ch))
         .map(|row| glyph(row, charset))
 }
 
@@ -88,7 +88,11 @@ fn strip_diacritics(input: &str) -> String {
 /// Kết quả chuyển mã cùng các đoạn đầu ra không biểu diễn được.
 /// 変換結果と表現できなかった出力範囲です。
 pub struct Conversion {
+    /// Văn bản đã chuyển mã.
+    /// 変換後のテキスト。
     pub text: String,
+    /// Các đoạn byte đầu ra không biểu diễn được.
+    /// 表現できなかった出力バイト範囲。
     pub lost: Vec<std::ops::Range<usize>>,
 }
 

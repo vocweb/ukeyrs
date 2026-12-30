@@ -112,5 +112,3 @@ pub fn run_driver(cx: &mut gpui_kit::App) {
     router::open_screen(&screen, cx);
     cx.activate(true);
 }
-
-

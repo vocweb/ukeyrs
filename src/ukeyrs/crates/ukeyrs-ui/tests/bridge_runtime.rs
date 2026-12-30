@@ -8,9 +8,7 @@ use std::time::Duration;
 
 use gpui_kit::TestAppContext;
 use ukeyrs_config::{ConfigPaths, KeyCombo, MacroConfig};
-use ukeyrs_platform::{
-    AppMetadata, PlatformHost, PlatformOutcome, ShortcutCheck, SourceStatus,
-};
+use ukeyrs_platform::{AppMetadata, PlatformHost, PlatformOutcome, ShortcutCheck, SourceStatus};
 
 use ukeyrs_ui::app::{self, AppState, AppStateInit};
 use ukeyrs_ui::bridge;
@@ -18,14 +16,30 @@ use ukeyrs_ui::prefs;
 
 struct MockPlatform(SourceStatus);
 impl PlatformHost for MockPlatform {
-    fn source_status(&self) -> SourceStatus { self.0 }
-    fn check_shortcut(&self, _: &KeyCombo) -> ShortcutCheck { ShortcutCheck::Available }
-    fn open_keyboard_settings(&self) -> PlatformOutcome { PlatformOutcome::Performed }
-    fn reveal_config_file(&self, _: &Path) -> PlatformOutcome { PlatformOutcome::Performed }
-    fn open_url(&self, _: &str) -> PlatformOutcome { PlatformOutcome::Performed }
-    fn open_installed_apps(&self) -> PlatformOutcome { PlatformOutcome::Performed }
-    fn open_notification_settings(&self) -> PlatformOutcome { PlatformOutcome::Performed }
-    fn app_metadata(&self) -> AppMetadata { AppMetadata::default() }
+    fn source_status(&self) -> SourceStatus {
+        self.0
+    }
+    fn check_shortcut(&self, _: &KeyCombo) -> ShortcutCheck {
+        ShortcutCheck::Available
+    }
+    fn open_keyboard_settings(&self) -> PlatformOutcome {
+        PlatformOutcome::Performed
+    }
+    fn reveal_config_file(&self, _: &Path) -> PlatformOutcome {
+        PlatformOutcome::Performed
+    }
+    fn open_url(&self, _: &str) -> PlatformOutcome {
+        PlatformOutcome::Performed
+    }
+    fn open_installed_apps(&self) -> PlatformOutcome {
+        PlatformOutcome::Performed
+    }
+    fn open_notification_settings(&self) -> PlatformOutcome {
+        PlatformOutcome::Performed
+    }
+    fn app_metadata(&self) -> AppMetadata {
+        AppMetadata::default()
+    }
 }
 
 fn install_with_paths(cx: &mut gpui::App, paths: ConfigPaths, source: SourceStatus) {
@@ -97,7 +111,10 @@ fn language_and_onboarding_persist_to_store(cx: &mut TestAppContext) {
         assert!(cx.global::<prefs::System>().source_added);
 
         bridge::save_language(cx, "en").expect("save language");
-        assert_eq!(app::state(cx).config.ui_language, ukeyrs_config::Language::En);
+        assert_eq!(
+            app::state(cx).config.ui_language,
+            ukeyrs_config::Language::En
+        );
 
         bridge::complete_onboarding(cx).expect("complete onboarding");
         assert!(app::state(cx).config.onboarding_completed);
@@ -119,12 +136,22 @@ fn prefs_save_failure_keeps_value_and_retry_persists(cx: &mut TestAppContext) {
         block_config_file(&paths);
 
         prefs::update(cx, |p| p.flex = false);
-        assert!(!prefs::get(cx).flex, "failed save must keep the new RAM value");
+        assert!(
+            !prefs::get(cx).flex,
+            "failed save must keep the new RAM value"
+        );
 
         unblock_config_file(&paths);
         bridge::retry_save(cx).expect("retry prefs save");
         assert!(!app::state(cx).config.flexible_marks);
-        assert!(!app::state(cx).store.load().expect("reload").config.flexible_marks);
+        assert!(
+            !app::state(cx)
+                .store
+                .load()
+                .expect("reload")
+                .config
+                .flexible_marks
+        );
     });
 }
 
@@ -139,8 +166,15 @@ fn pending_prefs_and_language_retry_together(cx: &mut TestAppContext) {
 
         prefs::update(cx, |p| p.flex = false);
         ukeyrs_ui::settings::set_language("en", cx);
-        assert!(!prefs::get(cx).flex, "failed prefs save must keep the new RAM value");
-        assert_eq!(&*rust_i18n::locale(), "en", "failed language save must keep the new locale");
+        assert!(
+            !prefs::get(cx).flex,
+            "failed prefs save must keep the new RAM value"
+        );
+        assert_eq!(
+            &*rust_i18n::locale(),
+            "en",
+            "failed language save must keep the new locale"
+        );
 
         unblock_config_file(&paths);
         bridge::retry_save(cx).expect("retry pending saves");
@@ -164,7 +198,11 @@ fn later_save_flushes_pending_language(cx: &mut TestAppContext) {
         block_config_file(&paths);
 
         ukeyrs_ui::settings::set_language("en", cx);
-        assert_eq!(&*rust_i18n::locale(), "en", "failed language save must keep the new locale");
+        assert_eq!(
+            &*rust_i18n::locale(),
+            "en",
+            "failed language save must keep the new locale"
+        );
         unblock_config_file(&paths);
 
         prefs::update(cx, |p| p.flex = false);

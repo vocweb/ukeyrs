@@ -9,7 +9,7 @@ use ukeyrs_config::{
 use ukeyrs_platform::SourceStatus;
 
 use crate::app::{self, AppState};
-use crate::prefs::{Extended, Prefs, System, EXTENDED_APPROVED};
+use crate::prefs::{EXTENDED_APPROVED, Extended, Prefs, System};
 use crate::router::{self, Kind};
 use crate::windows::StartupTarget;
 
@@ -106,10 +106,20 @@ pub fn detect_framework(deep: bool) -> (crate::prefs::FrameworkInfo, Option<usiz
     use std::process::Command;
     let version_output = Command::new("fcitx5").arg("--version").output().ok();
     let fcitx_installed = version_output.is_some();
-    let ibus_installed = Command::new("ibus-daemon").arg("--version").output().is_ok();
-    let fcitx_running = Command::new("pgrep").args(["-x", "fcitx5"]).status().map(|s| s.success()).unwrap_or(false);
-    let ibus_running =
-        Command::new("pgrep").args(["-x", "ibus-daemon"]).status().map(|s| s.success()).unwrap_or(false);
+    let ibus_installed = Command::new("ibus-daemon")
+        .arg("--version")
+        .output()
+        .is_ok();
+    let fcitx_running = Command::new("pgrep")
+        .args(["-x", "fcitx5"])
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false);
+    let ibus_running = Command::new("pgrep")
+        .args(["-x", "ibus-daemon"])
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false);
     let name = if fcitx_installed || fcitx_running {
         "Fcitx5".to_string()
     } else if ibus_installed || ibus_running {
@@ -164,7 +174,9 @@ pub fn detect_framework(deep: bool) -> (crate::prefs::FrameworkInfo, Option<usiz
     });
     let component_loaded = fcitx_running && (diag_has_ukeyrs || addon_present);
     let xmodifiers = std::env::var("XMODIFIERS").unwrap_or_default();
-    let xwayland = session_type != "wayland" || xmodifiers.contains("@im=fcitx") || xmodifiers.contains("@im=ibus");
+    let xwayland = session_type != "wayland"
+        || xmodifiers.contains("@im=fcitx")
+        || xmodifiers.contains("@im=ibus");
     let running = fcitx_running || ibus_running;
     let problem = if fcitx_running && ibus_running {
         Some(6)
@@ -240,12 +252,17 @@ fn combo_labels(combo: &KeyCombo) -> Vec<SharedString> {
     } else {
         ["Ctrl", "Alt", "Shift", "Win"]
     };
-    let mut out: Vec<SharedString> = [modifiers.ctrl, modifiers.alt, modifiers.shift, modifiers.meta]
-        .into_iter()
-        .zip(names)
-        .filter(|(on, _)| *on)
-        .map(|(_, name)| name.into())
-        .collect();
+    let mut out: Vec<SharedString> = [
+        modifiers.ctrl,
+        modifiers.alt,
+        modifiers.shift,
+        modifiers.meta,
+    ]
+    .into_iter()
+    .zip(names)
+    .filter(|(on, _)| *on)
+    .map(|(_, name)| name.into())
+    .collect();
     let key = combo.key();
     let label = if key == "space" {
         "Space".to_string()
@@ -353,7 +370,10 @@ fn apply_with_pending(
             apply_prefs(config, prefs);
         }
         if let Some((base, keys)) = &pending.custom {
-            config.custom_method = CustomMethodConfig { base: *base, keys: keys.clone() };
+            config.custom_method = CustomMethodConfig {
+                base: *base,
+                keys: keys.clone(),
+            };
         }
         if let Some(language) = pending.language {
             config.ui_language = language;
@@ -378,7 +398,10 @@ pub fn save_custom_method(
         return Ok(());
     }
     let result = apply_with_pending(cx, |config| {
-        config.custom_method = CustomMethodConfig { base, keys: keys.clone() };
+        config.custom_method = CustomMethodConfig {
+            base,
+            keys: keys.clone(),
+        };
         Ok(())
     });
     match &result {
@@ -525,10 +548,10 @@ pub fn dispatch(code: &'static str, cx: &mut App) {
         "SYS-KEYBOARD" => open_keyboard_settings(cx),
         "SYS-REVEAL-CONFIG" => reveal_config(cx),
         "SET-ABT-05" => {
-            if let Some(meta) = app_metadata(cx) {
-                if let Some(state) = cx.try_global::<AppState>() {
-                    let _ = state.platform.open_url(&meta.source_url);
-                }
+            if let Some(meta) = app_metadata(cx)
+                && let Some(state) = cx.try_global::<AppState>()
+            {
+                let _ = state.platform.open_url(&meta.source_url);
             }
         }
         "SET-GEN-07" => open_notification_settings(cx),
@@ -608,7 +631,10 @@ pub fn retry_save(cx: &mut App) -> Result<(), ukeyrs_config::ConfigError> {
             apply_prefs(config, prefs);
         }
         if let Some((base, keys)) = &pending.custom {
-            config.custom_method = CustomMethodConfig { base: *base, keys: keys.clone() };
+            config.custom_method = CustomMethodConfig {
+                base: *base,
+                keys: keys.clone(),
+            };
         }
         if let Some(language) = pending.language {
             config.ui_language = language;
@@ -625,10 +651,17 @@ pub fn retry_save(cx: &mut App) -> Result<(), ukeyrs_config::ConfigError> {
 /// Báo lỗi ghi cấu hình và mở DLG-DISK trên cửa sổ còn dùng được.
 /// 設定書き込みエラーを報告し、利用可能なウィンドウに DLG-DISK を開く。
 pub fn report_save_failed(cx: &mut App) {
-    let handles = cx.active_window().into_iter().chain(cx.windows()).collect::<Vec<_>>();
+    let handles = cx
+        .active_window()
+        .into_iter()
+        .chain(cx.windows())
+        .collect::<Vec<_>>();
     cx.defer(move |cx| {
         for handle in handles {
-            if handle.update(cx, |_, window, cx| crate::dialogs::save_failed(window, cx)).is_ok() {
+            if handle
+                .update(cx, |_, window, cx| crate::dialogs::save_failed(window, cx))
+                .is_ok()
+            {
                 break;
             }
         }
@@ -638,7 +671,11 @@ pub fn report_save_failed(cx: &mut App) {
 /// Ghi ngôn ngữ giao diện mới vào cấu hình và áp dụng ngay.
 /// 新しい UI 言語を設定へ保存し、即座に適用する。
 pub fn save_language(cx: &mut App, lang: &str) -> Result<(), ukeyrs_config::ConfigError> {
-    let language = if lang == "en" { Language::En } else { Language::Vi };
+    let language = if lang == "en" {
+        Language::En
+    } else {
+        Language::Vi
+    };
     let result = if cx.has_global::<AppState>() {
         apply_with_pending(cx, |config| {
             config.ui_language = language;
@@ -701,12 +738,13 @@ pub fn watch_activation(cx: &mut App) {
 
     let paths = app::state(cx).paths.clone();
     let (sender, receiver) = mpsc::channel::<Option<String>>();
-    let watch = match ukeyrs_config::SingleInstance::watch_activation_with_target(&paths, move |target| {
-        let _ = sender.send(target);
-    }) {
-        Ok(watch) => watch,
-        Err(_) => return,
-    };
+    let watch =
+        match ukeyrs_config::SingleInstance::watch_activation_with_target(&paths, move |target| {
+            let _ = sender.send(target);
+        }) {
+            Ok(watch) => watch,
+            Err(_) => return,
+        };
     cx.set_global(WatchGuard(watch));
 
     #[cfg(target_os = "macos")]

@@ -58,6 +58,10 @@ fn catalogs_match_keys_and_placeholders() {
         assert!(!value.trim().is_empty(), "empty vi string: {key}");
         let english = en.get(key).expect("matching en key");
         assert!(!english.trim().is_empty(), "empty en string: {key}");
-        assert_eq!(placeholders(value), placeholders(english), "placeholder mismatch: {key}");
+        assert_eq!(
+            placeholders(value),
+            placeholders(english),
+            "placeholder mismatch: {key}"
+        );
     }
 }

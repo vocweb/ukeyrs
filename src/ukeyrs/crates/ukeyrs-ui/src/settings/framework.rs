@@ -24,23 +24,37 @@ fn check(ok: bool, cx: &App) -> Div {
     } else {
         (IconName::TriangleAlert, cx.theme().yellow, "fw_warn")
     };
-    h_flex().gap_2().text_color(color).child(Icon::new(icon).small()).child(tr(text))
+    h_flex()
+        .gap_2()
+        .text_color(color)
+        .child(Icon::new(icon).small())
+        .child(tr(text))
 }
 /// Thẻ lỗi ở đầu trang. `n` từ 1 đến 6, trùng với khóa ld_<n>.
 fn problem(n: usize, cx: &App) -> Div {
     let action: AnyElement = match n {
-        1 => primary("problem-start", "ld_1a", |_, cx| crate::bridge::start_framework(cx)).into_any_element(),
+        1 => primary("problem-start", "ld_1a", |_, cx| {
+            crate::bridge::start_framework(cx)
+        })
+        .into_any_element(),
         2 => primary("problem-install", "ld_2a", |window, cx| {
             crate::bridge::copy_text(window, cx, crate::bridge::framework_install_command());
         })
         .icon(IconName::Copy)
         .into_any_element(),
-        3 => primary("problem-configure", "fw_cfg_b", |_, cx| crate::bridge::open_framework_config(cx))
-            .into_any_element(),
-        5 => primary("problem-copy", "cv_copy", |window, cx| crate::bridge::copy_text(window, cx, XMODIFIERS))
-            .icon(IconName::Copy)
-            .into_any_element(),
-        _ => primary("problem-guide", "ld_4a", |_, cx| crate::bridge::open_framework_guide(cx)).into_any_element(),
+        3 => primary("problem-configure", "fw_cfg_b", |_, cx| {
+            crate::bridge::open_framework_config(cx)
+        })
+        .into_any_element(),
+        5 => primary("problem-copy", "cv_copy", |window, cx| {
+            crate::bridge::copy_text(window, cx, XMODIFIERS)
+        })
+        .icon(IconName::Copy)
+        .into_any_element(),
+        _ => primary("problem-guide", "ld_4a", |_, cx| {
+            crate::bridge::open_framework_guide(cx)
+        })
+        .into_any_element(),
     };
     let code = (n == 5).then(|| {
         div()
@@ -58,23 +72,23 @@ fn problem(n: usize, cx: &App) -> Div {
         .gap_3()
         .text_sm()
         .child(
-            h_flex().items_start().gap_3().child(icon_tile(IconName::TriangleAlert, Tone::Warning, cx)).child(
-                v_flex()
-                    .flex_1()
-                    .min_w_0()
-                    .gap_1()
-                    .child(div().font_semibold().child(tr(&format!("ld_{n}h"))))
-                    .child(muted(tr(&format!("ld_{n}b")), cx)),
-            ),
+            h_flex()
+                .items_start()
+                .gap_3()
+                .child(icon_tile(IconName::TriangleAlert, Tone::Warning, cx))
+                .child(
+                    v_flex()
+                        .flex_1()
+                        .min_w_0()
+                        .gap_1()
+                        .child(div().font_semibold().child(tr(&format!("ld_{n}h"))))
+                        .child(muted(tr(&format!("ld_{n}b")), cx)),
+                ),
         )
         .children(code)
         .child(h_flex().gap_2().child(action).child(recheck()))
 }
-fn primary(
-    id: &'static str,
-    key: &str,
-    run: impl Fn(&mut Window, &mut App) + 'static,
-) -> Button {
+fn primary(id: &'static str, key: &str, run: impl Fn(&mut Window, &mut App) + 'static) -> Button {
     Button::new(id)
         .primary()
         .small()
@@ -98,9 +112,10 @@ pub fn page() -> SettingPage {
                 h_flex()
                     .gap_1()
                     .child(
-                        Clipboard::new("copy-diagnostics").value(fixtures::text("[CHẨN ĐOÁN]", || {
-                            crate::bridge::framework_info(cx).diagnostics.into()
-                        })),
+                        Clipboard::new("copy-diagnostics")
+                            .value(fixtures::text("[CHẨN ĐOÁN]", || {
+                                crate::bridge::framework_info(cx).diagnostics.into()
+                            })),
                     )
                     .child(muted(tr("fw_copy"), cx)),
             )
@@ -146,24 +161,40 @@ pub fn page() -> SettingPage {
                 // Bốn kết quả kiểm tra lấy từ trạng thái framework hiện tại.
                 // 四つのチェック結果を現在のフレームワーク状態から取得する。
                 .item(custom_item("fw_c1", None, |_, cx| {
-                    let ok = if fixtures::on() { true } else { crate::bridge::framework_info(cx).running };
+                    let ok = if fixtures::on() {
+                        true
+                    } else {
+                        crate::bridge::framework_info(cx).running
+                    };
                     check(ok, cx)
                 }))
                 .item(custom_item("fw_c2", None, |_, cx| {
-                    let ok = if fixtures::on() { true } else { crate::bridge::framework_info(cx).component_loaded };
+                    let ok = if fixtures::on() {
+                        true
+                    } else {
+                        crate::bridge::framework_info(cx).component_loaded
+                    };
                     check(ok, cx)
                 }))
                 .item(custom_item("fw_c3", Some("fw_c3_d"), |_, cx| {
-                    let ok = if fixtures::on() { false } else { crate::bridge::framework_info(cx).xwayland };
-                    h_flex().gap_2().child(check(ok, cx)).child(small_button("how-to-fix", "fw_howto").on_click(
-                        |_, _, cx| {
+                    let ok = if fixtures::on() {
+                        false
+                    } else {
+                        crate::bridge::framework_info(cx).xwayland
+                    };
+                    h_flex().gap_2().child(check(ok, cx)).child(
+                        small_button("how-to-fix", "fw_howto").on_click(|_, _, cx| {
                             cx.global_mut::<System>().problem = Some(5);
                             cx.refresh_windows();
-                        },
-                    ))
+                        }),
+                    )
                 }))
                 .item(custom_item("fw_c4", None, |_, cx| {
-                    let ok = if fixtures::on() { true } else { crate::bridge::framework_info(cx).preedit };
+                    let ok = if fixtures::on() {
+                        true
+                    } else {
+                        crate::bridge::framework_info(cx).preedit
+                    };
                     check(ok, cx)
                 })),
         )

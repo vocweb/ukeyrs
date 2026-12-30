@@ -19,7 +19,8 @@ use gpui_kit::{
         h_flex,
         radio::{Radio, RadioGroup},
         setting::{
-            SelectIndex, SettingField, SettingGroup, SettingItem, SettingPage, SettingSection, Settings, SettingsState,
+            SelectIndex, SettingField, SettingGroup, SettingItem, SettingPage, SettingSection,
+            Settings, SettingsState,
         },
         v_flex,
     },
@@ -46,11 +47,18 @@ struct Restore(Option<Prefs>);
 impl Global for Restore {}
 
 /// Nút khôi phục của kit gọi hàm này cho từng dòng. Chỉ hiện một toast cho cả lượt.
-fn reset(page: &'static str, change: impl FnOnce(&mut Prefs, Prefs), window: &mut Window, cx: &mut App) {
+fn reset(
+    page: &'static str,
+    change: impl FnOnce(&mut Prefs, Prefs),
+    window: &mut Window,
+    cx: &mut App,
+) {
     if cx.try_global::<Restore>().is_none_or(|r| r.0.is_none()) {
         cx.set_global(Restore(Some(prefs::get(cx).clone())));
         window.defer(cx, move |window, cx| {
-            let Some(before) = cx.global_mut::<Restore>().0.take() else { return };
+            let Some(before) = cx.global_mut::<Restore>().0.take() else {
+                return;
+            };
             toasts::restored(
                 page,
                 move |_, cx| {
@@ -71,12 +79,14 @@ fn read(flag: Flag, prefs: &Prefs) -> bool {
 }
 /// Dòng có công tắc.
 fn switch_item(page: &'static str, key: &str, desc: Option<&str>, flag: Flag) -> SettingItem {
-    let field =
-        SettingField::switch(move |cx| read(flag, prefs::get(cx)), move |on, cx| prefs::update(cx, |p| *flag(p) = on))
-            .on_reset(
-                move |cx| read(flag, prefs::get(cx)) != read(flag, &Prefs::default()),
-                move |window, cx| reset(page, |p, mut d| *flag(p) = *flag(&mut d), window, cx),
-            );
+    let field = SettingField::switch(
+        move |cx| read(flag, prefs::get(cx)),
+        move |on, cx| prefs::update(cx, |p| *flag(p) = on),
+    )
+    .on_reset(
+        move |cx| read(flag, prefs::get(cx)) != read(flag, &Prefs::default()),
+        move |window, cx| reset(page, |p, mut d| *flag(p) = *flag(&mut d), window, cx),
+    );
     describe(SettingItem::new(tr(key), field), desc)
 }
 /// Dòng có phần tử tự dựng ở bên phải.
@@ -108,7 +118,14 @@ fn info_item(
             .gap_3()
             .items_start()
             .child(icon_tile(icon, tone, cx))
-            .child(v_flex().flex_1().min_w_0().text_sm().child(tr(title)).child(muted(tr(desc), cx)))
+            .child(
+                v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .text_sm()
+                    .child(tr(title))
+                    .child(muted(tr(desc), cx)),
+            )
             .children(keys_at_end.map(|list| h_flex().h_full().items_center().child(keys(&list()))))
             .into_any_element()
     })
@@ -122,14 +139,24 @@ fn radio_item(
     rows: Vec<Choice>,
     value: fn(&mut Prefs) -> &mut usize,
 ) -> SettingItem {
-    let words = rows.iter().map(|row| tr(row.0)).chain([tr(name)]).collect::<Vec<_>>();
+    let words = rows
+        .iter()
+        .map(|row| tr(row.0))
+        .chain([tr(name)])
+        .collect::<Vec<_>>();
     SettingItem::render(move |_, _, cx| {
         RadioGroup::vertical(name)
             .gap_3()
             .selected_index(Some(*value(&mut prefs::get(cx).clone())))
             .children(rows.iter().map(|(key, desc, extended)| {
-                let line = h_flex().gap_2().child(tr(key)).children(extended.then(ext_tag));
-                Radio::new(*key).accessibility_label(tr(key)).child(line).children(desc.map(|desc| muted(tr(desc), cx)))
+                let line = h_flex()
+                    .gap_2()
+                    .child(tr(key))
+                    .children(extended.then(ext_tag));
+                Radio::new(*key)
+                    .accessibility_label(tr(key))
+                    .child(line)
+                    .children(desc.map(|desc| muted(tr(desc), cx)))
             }))
             .on_change(move |ix, _, cx| {
                 let ix = *ix;
@@ -148,18 +175,36 @@ fn radio_item(
 fn ext_title(key: &str) -> SharedString {
     format!("{} · {}", tr(key), tr("ext")).into()
 }
-fn link(id: &'static str, key: &str, icon: IconName, code: &'static str) -> gpui_kit::component::button::Button {
-    small_button(id, key).icon(icon).on_click(move |_, _, cx| crate::bridge::dispatch(code, cx))
+fn link(
+    id: &'static str,
+    key: &str,
+    icon: IconName,
+    code: &'static str,
+) -> gpui_kit::component::button::Button {
+    small_button(id, key)
+        .icon(icon)
+        .on_click(move |_, _, cx| crate::bridge::dispatch(code, cx))
 }
 
-const PAGES: [&str; 8] = ["general", "typing", "shortcuts", "charset", "macro", "framework", "privacy", "about"];
+const PAGES: [&str; 8] = [
+    "general",
+    "typing",
+    "shortcuts",
+    "charset",
+    "macro",
+    "framework",
+    "privacy",
+    "about",
+];
 
 /// Các trang đang hiện, đúng thứ tự thanh bên.
 fn pages(cx: &App) -> Vec<&'static str> {
     let extended = prefs::extended(cx);
     PAGES
         .into_iter()
-        .filter(|p| (*p != "framework" || OS == "linux") && (extended || !["charset", "macro"].contains(p)))
+        .filter(|p| {
+            (*p != "framework" || OS == "linux") && (extended || !["charset", "macro"].contains(p))
+        })
         .collect()
 }
 /// Chỉ số trang trong tên như `settings-typing`.
@@ -168,6 +213,8 @@ fn page_of(screen: &str, cx: &App) -> Option<usize> {
     pages(cx).iter().position(|p| name.starts_with(p))
 }
 
+/// Cửa sổ Cài đặt gồm thanh bên, các trang cài đặt và danh sách gõ tắt.
+/// サイドバー・設定ページ・省略入力一覧を含む設定ウィンドウ。
 pub struct SettingsWindow {
     focus: FocusHandle,
     state: Entity<SettingsState>,
@@ -175,11 +222,19 @@ pub struct SettingsWindow {
     macros: Entity<MacroStore>,
 }
 impl SettingsWindow {
+    /// Tạo cửa sổ Cài đặt mở ở trang tương ứng tên màn hình.
+    /// 画面名に対応するページで設定ウィンドウを生成する。
     pub fn new(screen: &str, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let state = cx.new(|cx| SettingsState::new(window, cx));
         let page = page_of(screen, cx).unwrap_or(0);
         state.update(cx, |s, cx| {
-            s.set_selected_index(SelectIndex { page_ix: page, group_ix: None }, cx);
+            s.set_selected_index(
+                SelectIndex {
+                    page_ix: page,
+                    group_ix: None,
+                },
+                cx,
+            );
             match screen {
                 "settings-search" => s.set_query(crate::trv("q_search", &[]), window, cx),
                 "settings-search-empty" => s.set_query("vni windows font", window, cx),
@@ -193,7 +248,15 @@ impl SettingsWindow {
         }
         cx.observe_global::<Goto>(|this, cx| {
             if let Some(page_ix) = page_of(&cx.global::<Goto>().0, cx) {
-                this.state.update(cx, |s, cx| s.set_selected_index(SelectIndex { page_ix, group_ix: None }, cx));
+                this.state.update(cx, |s, cx| {
+                    s.set_selected_index(
+                        SelectIndex {
+                            page_ix,
+                            group_ix: None,
+                        },
+                        cx,
+                    )
+                });
             }
         })
         .detach();
@@ -204,12 +267,20 @@ impl SettingsWindow {
         macros::attach(&macros, window, cx);
         let focus = cx.focus_handle();
         focus.focus(window, cx);
-        Self { focus, state, recorder, macros }
+        Self {
+            focus,
+            state,
+            recorder,
+            macros,
+        }
     }
 
     fn general(&self, cx: &App) -> SettingPage {
         let language = SettingField::dropdown(
-            vec![("vi".into(), "Tiếng Việt".into()), ("en".into(), "English".into())],
+            vec![
+                ("vi".into(), "Tiếng Việt".into()),
+                ("en".into(), "English".into()),
+            ],
             |_| SharedString::from(rust_i18n::locale().to_string()),
             |lang: SharedString, cx| set_language(&lang, cx),
         );
@@ -228,41 +299,73 @@ impl SettingsWindow {
             SettingField::render(|_, _, cx| {
                 let active = cx.global::<System>().source_active;
                 let selected = if prefs::get(cx).vietnamese { 0 } else { 1 };
-                choice_bar("mode", [tr("mode_v"), tr("mode_e")], selected, false, active, |ix, _, cx| {
-                    let vietnamese = *ix == 0;
-                    prefs::update(cx, |p| p.vietnamese = vietnamese);
-                })
+                choice_bar(
+                    "mode",
+                    [tr("mode_v"), tr("mode_e")],
+                    selected,
+                    false,
+                    active,
+                    |ix, _, cx| {
+                        let vietnamese = *ix == 0;
+                        prefs::update(cx, |p| p.vietnamese = vietnamese);
+                    },
+                )
                 .into_any_element()
             }),
         )
-        .description(tr(if cx.global::<System>().source_active { "g_mode_d" } else { "g_mode_off" }));
+        .description(tr(if cx.global::<System>().source_active {
+            "g_mode_d"
+        } else {
+            "g_mode_off"
+        }));
         SettingPage::new(tr("p_general"))
             .icon(IconName::Settings2)
             .resettable(false)
             .group(
                 SettingGroup::new()
                     .title(tr("g_appearance"))
-                    .item(SettingItem::new(tr("g_ui_lang"), language).description(tr("g_ui_lang_d")))
-                    .item(custom_item("g_theme", Some("g_theme_d"), |_, _| neutral_tag(tr("g_theme_v")))),
+                    .item(
+                        SettingItem::new(tr("g_ui_lang"), language).description(tr("g_ui_lang_d")),
+                    )
+                    .item(custom_item("g_theme", Some("g_theme_d"), |_, _| {
+                        neutral_tag(tr("g_theme_v"))
+                    })),
             )
             .group(
                 SettingGroup::new()
                     .title(tr("g_status"))
                     .item(source)
                     .item(mode)
-                    .item(switch_item("p_general", "g_hud", Some("g_hud_d"), |p| &mut p.hud))
+                    .item(switch_item("p_general", "g_hud", Some("g_hud_d"), |p| {
+                        &mut p.hud
+                    }))
                     .item(custom_item("g_notif", Some("g_notif_d"), |_, _| {
-                        link("notifications", "g_notif_btn", IconName::ExternalLink, "SET-GEN-07")
+                        link(
+                            "notifications",
+                            "g_notif_btn",
+                            IconName::ExternalLink,
+                            "SET-GEN-07",
+                        )
                     })),
             )
             .group(
                 SettingGroup::new()
                     .title(tr("g_macos"))
-                    .item(custom_item("g_switch_src", Some("g_switch_src_d"), |_, _| {
-                        link("keyboard", "g_open_kb", IconName::ExternalLink, "SYS-KEYBOARD")
-                    }))
+                    .item(custom_item(
+                        "g_switch_src",
+                        Some("g_switch_src_d"),
+                        |_, _| {
+                            link(
+                                "keyboard",
+                                "g_open_kb",
+                                IconName::ExternalLink,
+                                "SYS-KEYBOARD",
+                            )
+                        },
+                    ))
                     .item(custom_item("g_guide", Some("g_guide_d"), |_, _| {
-                        small_button("guide", "g_guide_btn").on_click(|_, _, cx| router::open(Kind::Onboarding, cx))
+                        small_button("guide", "g_guide_btn")
+                            .on_click(|_, _, cx| router::open(Kind::Onboarding, cx))
                     })),
             )
     }
@@ -274,48 +377,82 @@ impl SettingsWindow {
             .iter()
             .enumerate()
             .map(|(ix, key)| {
-                (*key, [Some("t_telex_d"), Some("t_vni_d")].get(ix).copied().flatten(), ix >= METHODS_BASIC)
+                (
+                    *key,
+                    [Some("t_telex_d"), Some("t_vni_d")]
+                        .get(ix)
+                        .copied()
+                        .flatten(),
+                    ix >= METHODS_BASIC,
+                )
             })
-            .take(if extended { METHODS.len() } else { METHODS_BASIC })
+            .take(if extended {
+                METHODS.len()
+            } else {
+                METHODS_BASIC
+            })
             .collect();
         let tone = SettingItem::new(
             tr("t_tone_pos"),
             SettingField::render(|_, _, cx| {
                 // Thứ tự hiển thị là cũ trước, mới sau. Giá trị lưu thì 0 là mới.
                 let selected = if prefs::get(cx).tone == 0 { 1 } else { 0 };
-                choice_bar("tone", [tr("t_tone_old"), tr("t_tone_new")], selected, false, true, |ix, _, cx| {
-                    let tone = if *ix == 0 { 1 } else { 0 };
-                    prefs::update(cx, |p| p.tone = tone);
-                })
+                choice_bar(
+                    "tone",
+                    [tr("t_tone_old"), tr("t_tone_new")],
+                    selected,
+                    false,
+                    true,
+                    |ix, _, cx| {
+                        let tone = if *ix == 0 { 1 } else { 0 };
+                        prefs::update(cx, |p| p.tone = tone);
+                    },
+                )
                 .into_any_element()
             })
-            .on_reset(|cx| prefs::get(cx).tone != 0, |window, cx| reset(PAGE, |p, d| p.tone = d.tone, window, cx)),
+            .on_reset(
+                |cx| prefs::get(cx).tone != 0,
+                |window, cx| reset(PAGE, |p, d| p.tone = d.tone, window, cx),
+            ),
         );
-        let mut method = SettingGroup::new().title(tr("t_method")).footer(|_, _| tr("t_method_d")).item(radio_item(
-            PAGE,
-            "t_method",
-            methods,
-            |p| &mut p.method,
-        ));
+        let mut method = SettingGroup::new()
+            .title(tr("t_method"))
+            .footer(|_, _| tr("t_method_d"))
+            .item(radio_item(PAGE, "t_method", methods, |p| &mut p.method));
         if extended {
             method = method.item(custom_item("cm_title", Some("t_custom_d"), |_, _| {
-                small_button("edit-method", "t_custom_edit").on_click(|_, _, cx| router::open(Kind::CustomMethod, cx))
+                small_button("edit-method", "t_custom_edit")
+                    .on_click(|_, _, cx| router::open(Kind::CustomMethod, cx))
             }));
         }
         let marks = SettingGroup::new()
             .title(tr("t_marks"))
             .item(tone)
-            .item(switch_item(PAGE, "t_flex", Some("t_flex_d"), |p| &mut p.flex))
-            .item(switch_item(PAGE, "t_repeat", Some("t_repeat_d"), |p| &mut p.repeat));
-        let page = SettingPage::new(tr(PAGE)).icon(IconName::Keyboard).group(method).group(marks);
+            .item(switch_item(PAGE, "t_flex", Some("t_flex_d"), |p| {
+                &mut p.flex
+            }))
+            .item(switch_item(PAGE, "t_repeat", Some("t_repeat_d"), |p| {
+                &mut p.repeat
+            }));
+        let page = SettingPage::new(tr(PAGE))
+            .icon(IconName::Keyboard)
+            .group(method)
+            .group(marks);
         if !extended {
             return page;
         }
         page.group(
             SettingGroup::new()
                 .title(ext_title("t_spell"))
-                .item(switch_item(PAGE, "t_spell_check", Some("t_spell_check_d"), |p| &mut p.spell))
-                .item(switch_item(PAGE, "t_restore", Some("t_restore_d"), |p| &mut p.restore)),
+                .item(switch_item(
+                    PAGE,
+                    "t_spell_check",
+                    Some("t_spell_check_d"),
+                    |p| &mut p.spell,
+                ))
+                .item(switch_item(PAGE, "t_restore", Some("t_restore_d"), |p| {
+                    &mut p.restore
+                })),
         )
     }
 
@@ -339,8 +476,11 @@ impl SettingsWindow {
         )
         .description(tr("s_combo_d"));
         let note = SettingItem::render(|_, _, cx| {
-            let (title, body) =
-                if prefs::get(cx).hotkey_on { ("s_conflict_t", "s_conflict_b") } else { ("s_off_t", "s_off_b") };
+            let (title, body) = if prefs::get(cx).hotkey_on {
+                ("s_conflict_t", "s_conflict_b")
+            } else {
+                ("s_off_t", "s_off_b")
+            };
             notice("hotkey-note", false, Some(tr(title)), tr(body), cx).into_any_element()
         })
         .keywords([tr("s_conflict_t"), tr("s_off_t")]);
@@ -360,7 +500,12 @@ impl SettingsWindow {
                     .item(custom_item("s_prev", None, |_, _| keys(&source_keys())))
                     .item(custom_item("s_next", None, |_, _| keys(&next_keys())))
                     .item(custom_item("s_open_sc", None, |_, _| {
-                        link("keyboard", "g_open_kb", IconName::ExternalLink, "SYS-KEYBOARD")
+                        link(
+                            "keyboard",
+                            "g_open_kb",
+                            IconName::ExternalLink,
+                            "SYS-KEYBOARD",
+                        )
                     })),
             )
             .group(SettingGroup::new().title(tr("s_term")).item(info_item(
@@ -388,15 +533,20 @@ impl SettingsWindow {
             .collect();
         SettingPage::new(tr(PAGE))
             .icon(IconName::Binary)
-            .group(SettingGroup::new().title(tr("c_out")).footer(|_, _| tr("c_legacy_f")).item(radio_item(
-                PAGE,
-                "c_out",
-                rows,
-                |p| &mut p.charset,
+            .group(
+                SettingGroup::new()
+                    .title(tr("c_out"))
+                    .footer(|_, _| tr("c_legacy_f"))
+                    .item(radio_item(PAGE, "c_out", rows, |p| &mut p.charset)),
+            )
+            .group(SettingGroup::new().title(tr("c_tools")).item(custom_item(
+                "c_conv",
+                Some("c_conv_d"),
+                |_, _| {
+                    small_button("converter", "open")
+                        .on_click(|_, _, cx| router::open(Kind::Converter, cx))
+                },
             )))
-            .group(SettingGroup::new().title(tr("c_tools")).item(custom_item("c_conv", Some("c_conv_d"), |_, _| {
-                small_button("converter", "open").on_click(|_, _, cx| router::open(Kind::Converter, cx))
-            })))
     }
 
     fn privacy(&self) -> SettingPage {
@@ -412,12 +562,33 @@ impl SettingsWindow {
             ]))
             .group(SettingGroup::new().title(tr("pv_sensitive")).items([
                 info_item(IconName::Lock, Tone::Neutral, "pv_pw", "pv_pw_d", None),
-                info_item(IconName::ShieldCheck, Tone::Neutral, "pv_secure", "pv_secure_d", None),
-                info_item(IconName::TriangleAlert, Tone::Warning, "pv_term_t", "pv_term_b", Some(source_keys)),
+                info_item(
+                    IconName::ShieldCheck,
+                    Tone::Neutral,
+                    "pv_secure",
+                    "pv_secure_d",
+                    None,
+                ),
+                info_item(
+                    IconName::TriangleAlert,
+                    Tone::Warning,
+                    "pv_term_t",
+                    "pv_term_b",
+                    Some(source_keys),
+                ),
             ]))
-            .group(SettingGroup::new().title(tr("pv_stored")).item(custom_item("pv_cfg", Some("pv_cfg_d"), |_, _| {
-                link("reveal", "pv_reveal", IconName::FolderOpen, "SYS-REVEAL-CONFIG")
-            })))
+            .group(SettingGroup::new().title(tr("pv_stored")).item(custom_item(
+                "pv_cfg",
+                Some("pv_cfg_d"),
+                |_, _| {
+                    link(
+                        "reveal",
+                        "pv_reveal",
+                        IconName::FolderOpen,
+                        "SYS-REVEAL-CONFIG",
+                    )
+                },
+            )))
     }
 
     fn about(&self) -> SettingPage {
@@ -434,16 +605,21 @@ impl SettingsWindow {
         SettingPage::new(tr("p_about"))
             .icon(IconName::Info)
             .resettable(false)
-            .group(SettingGroup::new().variant(GroupBoxVariant::Normal).item(hero))
+            .group(
+                SettingGroup::new()
+                    .variant(GroupBoxVariant::Normal)
+                    .item(hero),
+            )
             .group(
                 SettingGroup::new()
                     .footer(|_, _| tr("a_credit"))
                     .item(custom_item("a_version", None, |_, cx| {
                         muted(
                             fixtures::text("[PHIÊN BẢN] ([BUILD])", || {
-                                crate::bridge::app_metadata(cx).map_or_else(SharedString::default, |meta| {
-                                    format!("{} ({})", meta.version, meta.build).into()
-                                })
+                                crate::bridge::app_metadata(cx)
+                                    .map_or_else(SharedString::default, |meta| {
+                                        format!("{} ({})", meta.version, meta.build).into()
+                                    })
                             }),
                             cx,
                         )
@@ -471,11 +647,18 @@ impl SettingsWindow {
                             .icon(IconName::Scale)
                             .on_click(|_, _, cx| router::open(Kind::Licenses, cx))
                     }))
-                    .item(custom_item("a_source", None, |_, _| link("source", "a_view", IconName::Code, "SET-ABT-05"))),
+                    .item(custom_item("a_source", None, |_, _| {
+                        link("source", "a_view", IconName::Code, "SET-ABT-05")
+                    })),
             )
-            .group(SettingGroup::new().item(custom_item("a_uninstall", Some("a_uninstall_d"), |_, _| {
-                small_button("uninstall", "a_view").on_click(|_, _, cx| router::open(Kind::Uninstall, cx))
-            })))
+            .group(SettingGroup::new().item(custom_item(
+                "a_uninstall",
+                Some("a_uninstall_d"),
+                |_, _| {
+                    small_button("uninstall", "a_view")
+                        .on_click(|_, _, cx| router::open(Kind::Uninstall, cx))
+                },
+            )))
     }
 }
 impl Render for SettingsWindow {
@@ -485,7 +668,8 @@ impl Render for SettingsWindow {
             system = system.page(framework::page());
         }
         let extended = prefs::extended(cx);
-        let mut input = SettingSection::new(tr("sec_input")).pages([self.typing(cx), self.shortcuts()]);
+        let mut input =
+            SettingSection::new(tr("sec_input")).pages([self.typing(cx), self.shortcuts()]);
         if extended {
             input = input.page(self.encoding());
         }
@@ -496,7 +680,8 @@ impl Render for SettingsWindow {
             .page(self.general(cx))
             .section(input);
         if extended {
-            settings = settings.section(SettingSection::new(tr("sec_ext")).page(macros::page(&self.macros)));
+            settings = settings
+                .section(SettingSection::new(tr("sec_ext")).page(macros::page(&self.macros)));
         }
         let settings = settings.section(system.pages([self.privacy(), self.about()]));
         // Phím của danh sách gõ tắt chỉ có tác dụng khi đang ở trang Gõ tắt và danh sách đang bật.
@@ -517,17 +702,36 @@ impl Render for SettingsWindow {
                 search.focus(window, cx);
             }))
             .on_action(|_: &AddMacro, window, cx| macros::open_form(None, window, cx))
-            .on_action(macros::on_selected(store, |_: &EditMacro| {}, |ix, w, cx| macros::open_form(Some(ix), w, cx)))
-            .on_action(macros::on_selected(store, |_: &DuplicateMacro| {}, macros::duplicate))
-            .on_action(macros::on_selected(store, |_: &RemoveMacro| {}, macros::confirm_delete))
+            .on_action(macros::on_selected(
+                store,
+                |_: &EditMacro| {},
+                |ix, w, cx| macros::open_form(Some(ix), w, cx),
+            ))
+            .on_action(macros::on_selected(
+                store,
+                |_: &DuplicateMacro| {},
+                macros::duplicate,
+            ))
+            .on_action(macros::on_selected(
+                store,
+                |_: &RemoveMacro| {},
+                macros::confirm_delete,
+            ))
     }
 }
 
 /// Xung đột phím tắt, gọi từ recorder.
 fn conflict(recorder: Entity<Recorder>, window: &mut Window, cx: &mut App) {
-    dialogs::conflict(move |window, cx| recorder.update(cx, |r, cx| r.open(window, cx)), window, cx);
+    dialogs::conflict(
+        move |window, cx| recorder.update(cx, |r, cx| r.open(window, cx)),
+        window,
+        cx,
+    );
 }
 /// Nút bị khóa khi điều kiện chưa đủ.
-fn locked(button: gpui_kit::component::button::Button, on: bool) -> gpui_kit::component::button::Button {
+fn locked(
+    button: gpui_kit::component::button::Button,
+    on: bool,
+) -> gpui_kit::component::button::Button {
     button.disabled(!on)
 }

@@ -13,6 +13,8 @@ const HOLD: Duration = Duration::from_secs(1);
 struct Current(Option<(AnyWindowHandle, WeakEntity<Hud>)>);
 impl Global for Current {}
 
+/// HUD hiển thị chế độ V/E hiện tại trong thời gian ngắn.
+/// 現在の V/E モードを短時間表示する HUD。
 pub struct Hud {
     pinned: bool,
     _timer: Option<Task<()>>,
@@ -32,7 +34,11 @@ impl Render for Hud {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let prefs = prefs::get(cx);
         let (letter, name, sub) = if prefs.vietnamese {
-            ("V", "mode_v", trv("hud_v_sub", &[("method", &prefs::method_name(prefs))]))
+            (
+                "V",
+                "mode_v",
+                trv("hud_v_sub", &[("method", &prefs::method_name(prefs))]),
+            )
         } else {
             ("E", "mode_e", tr("hud_e_sub"))
         };
@@ -95,7 +101,10 @@ pub fn show(pinned: bool, cx: &mut App) {
     };
     gpui_kit::open_window(options, cx, move |window, cx| {
         let hud = cx.new(|cx| {
-            let mut hud = Hud { pinned, _timer: None };
+            let mut hud = Hud {
+                pinned,
+                _timer: None,
+            };
             hud.restart(window, cx);
             hud
         });
