@@ -18,6 +18,9 @@ fn profile_grants_access_to_the_account_independently_of_object_ownership() {
     let (dir, store) = temp_store();
     store.update(0, |_| Ok(())).unwrap();
     let output = std::process::Command::new("powershell.exe")
+        // Cargo 経由では PowerShell 7 のモジュールパスが継承されるため、5.1 の既定値に戻す。
+        // Khi chạy qua Cargo, cần bỏ đường dẫn module kế thừa từ PowerShell 7 để 5.1 dùng mặc định.
+        .env_remove("PSModulePath")
         .args(["-NoProfile", "-NonInteractive", "-Command"])
         .arg(
             r#"

@@ -36,7 +36,9 @@ function Write-AppIcon([string]$Path) {
 }
 
 if ($ThirdPartyNotices) { $ThirdPartyNotices = (Resolve-Path -LiteralPath $ThirdPartyNotices).Path }
-$iscc = (Get-Command ISCC.exe -CommandType Application).Source
+# 複数のインストールが PATH にある場合も、優先順位が最も高いコンパイラだけを起動する。
+# Khi PATH có nhiều bản cài, chỉ chạy trình biên dịch có thứ tự ưu tiên cao nhất.
+$iscc = (Get-Command ISCC.exe -CommandType Application | Select-Object -First 1).Source
 $stage = Join-Path $Target ('windows-stage-' + [guid]::NewGuid().ToString('N'))
 $payload = Join-Path $stage 'payload'
 $dist = Join-Path $Target 'windows-installer'
