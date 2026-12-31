@@ -382,9 +382,10 @@ impl ConfigIpcServer {
             use std::os::windows::io::AsRawHandle;
             use windows_sys::Win32::System::IO::CancelSynchronousIo;
 
-            // DLL 解放前に、接続後に停止したクライアントの読み書きも解除する。
-            // Trước khi dỡ DLL, hủy cả thao tác đọc ghi nếu máy khách đã kết nối nhưng ngừng gửi.
+            // 接続待ちは接続で起こし、接続後に停止したクライアントの読み書きも解除する。
+            // Đánh thức trạng thái chờ kết nối, đồng thời hủy đọc ghi nếu client đã kết nối nhưng ngừng gửi.
             while !worker.is_finished() {
+                windows_ipc::wake_server(&self.endpoint);
                 unsafe { CancelSynchronousIo(worker.as_raw_handle()) };
                 std::thread::sleep(Duration::from_millis(10));
             }
@@ -812,6 +813,28 @@ mod windows_ipc {
         let mut payload = vec![0_u8; length];
         read_exact_handle(pipe, &mut payload).map_err(|_| RejectCode::Malformed)?;
         Ok(payload)
+    }
+
+    pub(super) fn wake_server(endpoint: &IpcEndpoint) {
+        let name_w = wide(endpoint.as_str());
+        // ConnectNamedPipe の待機は同期 I/O のキャンセルだけでは解除されない場合がある。
+        // Chỉ hủy I/O đồng bộ có thể không đánh thức trạng thái chờ của ConnectNamedPipe.
+        // 安全性: 名前は NUL 終端済みで、接続ハンドルはこの関数内だけで使用する。
+        // An toàn: Tên đã kết thúc NUL và handle kết nối chỉ được dùng trong hàm này.
+        let handle = unsafe {
+            CreateFileW(
+                name_w.as_ptr(),
+                GENERIC_READ | GENERIC_WRITE,
+                0,
+                std::ptr::null(),
+                OPEN_EXISTING,
+                FILE_ATTRIBUTE_NORMAL,
+                std::ptr::null_mut(),
+            )
+        };
+        if handle != INVALID_HANDLE_VALUE {
+            close_handle(handle);
+        }
     }
 
     pub(super) fn notify(
