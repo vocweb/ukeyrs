@@ -90,10 +90,15 @@ jobs:
           select it. If it does not appear, log out and back in.
 
           Open UKeyRsPanel.app to change settings directly.
-          Remove it with:
-            launchctl bootout "gui/\$(id -u)/com.vocweb.inputmethod.ukeyrs" 2>/dev/null || true
-            rm -rf "\$HOME/Library/Input Methods/UKeyRs.app"
-            rm -f "\$HOME/Library/LaunchAgents/com.vocweb.inputmethod.ukeyrs.plist"
+          First switch to a system input source. In Finder, open
+          ~/Library/Input Methods and verify the installed bundle identifier with:
+            codesign --verify --strict -R='identifier "com.vocweb.inputmethod.ukeyrs"' "\$HOME/Library/Input Methods/UKeyRs.app"
+          Only if verification succeeds, stop the input method:
+            launchctl bootout "gui/\$(id -u)/com.vocweb.inputmethod.ukeyrs"
+          Then move that verified UKeyRs.app to Trash using Finder. In
+          ~/Library/LaunchAgents, inspect the matching plist and remove it only
+          if its Label is com.vocweb.inputmethod.ukeyrs and its ProgramArguments
+          points to the verified input method.
 
           Commit: ${COMMIT}
           Version: ${VERSION}
