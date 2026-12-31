@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "corpus_input_sha256": "b70994577d0fd90c652bc1d6bdf839415e1765f24d36d1665df9a22f20d167f7",
+  "corpus_expected_sha256": "d4e505b70fc594bd05632408c8e23c86110851d1af819c02b005d6e5333a46df",
+  "total_cases": 1779,
+  "distinct_cases": 1779,
+  "compat_count": 1779,
+  "intentional_count": 0,
+  "classification_before_run": true,
+  "sets": {
+    "compat": 1779,
+    "intentional": 0
+  },
+  "by_method": {
+    "telex": 901,
+    "vni": 878
+  },
+  "by_group": {
+    "backspace": 20,
+    "case_variants": 60,
+    "coda_sweep": 340,
+    "config_variants": 48,
+    "english_mode": 30,
+    "limits": 28,
+    "matrix_core_telex": 50,
+    "matrix_core_vni": 25,
+    "onset_sweep": 536,
+    "qu_gi_sweep": 120,
+    "repeat_change_remove_tone": 93,
+    "tone_placement_style": 28,
+    "vowel_cluster_sweep": 361,
+    "word_boundary_punctuation": 40
+  }
+}

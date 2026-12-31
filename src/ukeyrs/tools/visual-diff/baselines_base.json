@@ -1,0 +1,1602 @@
+{
+  "schema": 1,
+  "description": "Cổng so khớp nền nội bộ cho Main, Onboarding, 5 trang Cài đặt và Dialogs; vùng M4/OS/metadata động được khoanh vùng rõ trong masks.",
+  "oracle_root": "../../../../docs/design/oracle/golden",
+  "color_sample_tolerance": 6,
+  "thresholds": {
+    "channel_tolerance": 48,
+    "edge_threshold": 12,
+    "max_changed_ratio": 0.045,
+    "max_rmse": 0.11,
+    "max_masked_changed_ratio": 0.045,
+    "max_unmasked_changed_ratio": 0.004,
+    "max_unmasked_rmse": 0.012
+  },
+  "baselines": [
+    {
+      "name": "main",
+      "section": "Main",
+      "scale": 2,
+      "oracle": "Main/default.png",
+      "crop": [
+        100,
+        170,
+        920,
+        900
+      ],
+      "masks": [
+        {
+          "rect": [
+            0,
+            0,
+            80,
+            40
+          ],
+          "reason": "OS native traffic lights not drawn by the GPUI offscreen driver"
+        },
+        {
+          "rect": [
+            0,
+            0,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            448,
+            0,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            0,
+            438,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            448,
+            438,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            230,
+            399,
+            124,
+            34
+          ],
+          "reason": "M4 Chuyển mã button intentionally not rendered yet (reserved for plan M4)"
+        }
+      ]
+    },
+    {
+      "name": "main-mode_e",
+      "section": "Main",
+      "scale": 2,
+      "oracle": "Main/mode_e.png",
+      "crop": [
+        100,
+        170,
+        920,
+        900
+      ],
+      "masks": [
+        {
+          "rect": [
+            0,
+            0,
+            80,
+            40
+          ],
+          "reason": "OS native traffic lights not drawn by the GPUI offscreen driver"
+        },
+        {
+          "rect": [
+            0,
+            0,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            448,
+            0,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            0,
+            438,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            448,
+            438,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            230,
+            399,
+            124,
+            34
+          ],
+          "reason": "M4 Chuyển mã button intentionally not rendered yet (reserved for plan M4)"
+        }
+      ]
+    },
+    {
+      "name": "main-lang_en",
+      "section": "Main",
+      "scale": 2,
+      "oracle": "Main/lang_en.png",
+      "crop": [
+        100,
+        170,
+        920,
+        900
+      ],
+      "masks": [
+        {
+          "rect": [
+            0,
+            0,
+            80,
+            40
+          ],
+          "reason": "OS native traffic lights not drawn by the GPUI offscreen driver"
+        },
+        {
+          "rect": [
+            0,
+            0,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            448,
+            0,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            0,
+            438,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            448,
+            438,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            230,
+            399,
+            124,
+            34
+          ],
+          "reason": "M4 Chuyển mã button intentionally not rendered yet (reserved for plan M4)"
+        }
+      ]
+    },
+    {
+      "name": "main-mode_e-lang_en",
+      "section": "Main",
+      "scale": 2,
+      "oracle": "Main/mode_e_lang_en.png",
+      "crop": [
+        100,
+        170,
+        920,
+        900
+      ],
+      "masks": [
+        {
+          "rect": [
+            0,
+            0,
+            80,
+            40
+          ],
+          "reason": "OS native traffic lights not drawn by the GPUI offscreen driver"
+        },
+        {
+          "rect": [
+            0,
+            0,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            448,
+            0,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            0,
+            438,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            448,
+            438,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            230,
+            399,
+            124,
+            34
+          ],
+          "reason": "M4 Chuyển mã button intentionally not rendered yet (reserved for plan M4)"
+        }
+      ]
+    },
+    {
+      "name": "main-source_inactive",
+      "section": "Main",
+      "scale": 2,
+      "oracle": "Main/source_inactive.png",
+      "crop": [
+        100,
+        84,
+        920,
+        1072
+      ],
+      "masks": [
+        {
+          "rect": [
+            0,
+            0,
+            80,
+            40
+          ],
+          "reason": "OS native traffic lights not drawn by the GPUI offscreen driver"
+        },
+        {
+          "rect": [
+            0,
+            0,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            448,
+            0,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            0,
+            524,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            448,
+            524,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            230,
+            485,
+            124,
+            34
+          ],
+          "reason": "M4 Chuyển mã button intentionally not rendered yet (reserved for plan M4)"
+        }
+      ]
+    },
+    {
+      "name": "main-source_inactive-lang_en",
+      "section": "Main",
+      "scale": 2,
+      "oracle": "Main/source_inactive_lang_en.png",
+      "crop": [
+        100,
+        100,
+        920,
+        1040
+      ],
+      "masks": [
+        {
+          "rect": [
+            0,
+            0,
+            80,
+            40
+          ],
+          "reason": "OS native traffic lights not drawn by the GPUI offscreen driver"
+        },
+        {
+          "rect": [
+            0,
+            0,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            448,
+            0,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            0,
+            524,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            448,
+            524,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            230,
+            469,
+            124,
+            34
+          ],
+          "reason": "M4 Chuyển mã button intentionally not rendered yet (reserved for plan M4)"
+        }
+      ]
+    },
+    {
+      "name": "onboarding",
+      "section": "Onboarding",
+      "scale": 2,
+      "oracle": "Onboarding/step_1.png",
+      "crop": [
+        80,
+        80,
+        1360,
+        1000
+      ],
+      "masks": [
+        {
+          "rect": [
+            0,
+            0,
+            80,
+            40
+          ],
+          "reason": "OS native traffic lights not drawn by the GPUI offscreen driver"
+        },
+        {
+          "rect": [
+            0,
+            0,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            668,
+            0,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            0,
+            488,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            668,
+            488,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        }
+      ]
+    },
+    {
+      "name": "onboarding-step_2",
+      "section": "Onboarding",
+      "scale": 2,
+      "oracle": "Onboarding/step_2.png",
+      "crop": [
+        80,
+        80,
+        1360,
+        1000
+      ],
+      "masks": [
+        {
+          "rect": [
+            0,
+            0,
+            80,
+            40
+          ],
+          "reason": "OS native traffic lights not drawn by the GPUI offscreen driver"
+        },
+        {
+          "rect": [
+            0,
+            0,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            668,
+            0,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            0,
+            488,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            668,
+            488,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        }
+      ]
+    },
+    {
+      "name": "onboarding-step_3",
+      "section": "Onboarding",
+      "scale": 2,
+      "oracle": "Onboarding/step_3.png",
+      "crop": [
+        80,
+        80,
+        1360,
+        1000
+      ],
+      "masks": [
+        {
+          "rect": [
+            0,
+            0,
+            80,
+            40
+          ],
+          "reason": "OS native traffic lights not drawn by the GPUI offscreen driver"
+        },
+        {
+          "rect": [
+            0,
+            0,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            668,
+            0,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            0,
+            488,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            668,
+            488,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        }
+      ]
+    },
+    {
+      "name": "onboarding-step_4",
+      "section": "Onboarding",
+      "scale": 2,
+      "oracle": "Onboarding/step_4.png",
+      "crop": [
+        80,
+        80,
+        1360,
+        1000
+      ],
+      "masks": [
+        {
+          "rect": [
+            0,
+            0,
+            80,
+            40
+          ],
+          "reason": "OS native traffic lights not drawn by the GPUI offscreen driver"
+        },
+        {
+          "rect": [
+            0,
+            0,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            668,
+            0,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            0,
+            488,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            668,
+            488,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        }
+      ]
+    },
+    {
+      "name": "onboarding-lang_en",
+      "section": "Onboarding",
+      "scale": 2,
+      "oracle": "Onboarding/lang_en.png",
+      "crop": [
+        80,
+        80,
+        1360,
+        1000
+      ],
+      "masks": [
+        {
+          "rect": [
+            0,
+            0,
+            80,
+            40
+          ],
+          "reason": "OS native traffic lights not drawn by the GPUI offscreen driver"
+        },
+        {
+          "rect": [
+            0,
+            0,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            668,
+            0,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            0,
+            488,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            668,
+            488,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        }
+      ]
+    },
+    {
+      "name": "settings-general",
+      "section": "Settings",
+      "scale": 2,
+      "oracle": "SettingsGeneral/default.png",
+      "crop": [
+        80,
+        80,
+        1640,
+        1400
+      ],
+      "masks": [
+        {
+          "rect": [
+            0,
+            0,
+            80,
+            40
+          ],
+          "reason": "OS native traffic lights not drawn by the GPUI offscreen driver"
+        },
+        {
+          "rect": [
+            0,
+            0,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            808,
+            0,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            0,
+            688,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            808,
+            688,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            0,
+            195,
+            220,
+            185
+          ],
+          "reason": "M4 sidebar entries Bảng mã/Gõ tắt omitted by plan, shifting Hệ thống group upward in this phase"
+        }
+      ]
+    },
+    {
+      "name": "settings-general-lang_en",
+      "section": "Settings",
+      "scale": 2,
+      "oracle": "SettingsGeneral/lang_en.png",
+      "crop": [
+        80,
+        80,
+        1640,
+        1400
+      ],
+      "masks": [
+        {
+          "rect": [
+            0,
+            0,
+            80,
+            40
+          ],
+          "reason": "OS native traffic lights not drawn by the GPUI offscreen driver"
+        },
+        {
+          "rect": [
+            0,
+            0,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            808,
+            0,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            0,
+            688,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            808,
+            688,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            0,
+            195,
+            220,
+            185
+          ],
+          "reason": "M4 sidebar entries Bảng mã/Gõ tắt omitted by plan, shifting Hệ thống group upward in this phase"
+        }
+      ]
+    },
+    {
+      "name": "settings-typing",
+      "section": "Settings",
+      "scale": 2,
+      "oracle": "SettingsTyping/default.png",
+      "crop": [
+        80,
+        80,
+        1640,
+        1400
+      ],
+      "masks": [
+        {
+          "rect": [
+            0,
+            0,
+            80,
+            40
+          ],
+          "reason": "OS native traffic lights not drawn by the GPUI offscreen driver"
+        },
+        {
+          "rect": [
+            0,
+            0,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            808,
+            0,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            0,
+            688,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            808,
+            688,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            0,
+            195,
+            220,
+            185
+          ],
+          "reason": "M4 sidebar entries Bảng mã/Gõ tắt omitted by plan, shifting Hệ thống group upward in this phase"
+        },
+        {
+          "rect": [
+            245,
+            192,
+            550,
+            54
+          ],
+          "reason": "M4 typing methods Simple Telex/VIQR are disabled placeholders pending engine (plan M4)"
+        },
+        {
+          "rect": [
+            245,
+            490,
+            550,
+            210
+          ],
+          "reason": "M4 spelling/auto-restore section intentionally not shown before engine exists"
+        }
+      ]
+    },
+    {
+      "name": "settings-typing-lang_en",
+      "section": "Settings",
+      "scale": 2,
+      "oracle": "SettingsTyping/lang_en.png",
+      "crop": [
+        80,
+        80,
+        1640,
+        1400
+      ],
+      "masks": [
+        {
+          "rect": [
+            0,
+            0,
+            80,
+            40
+          ],
+          "reason": "OS native traffic lights not drawn by the GPUI offscreen driver"
+        },
+        {
+          "rect": [
+            0,
+            0,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            808,
+            0,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            0,
+            688,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            808,
+            688,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            0,
+            195,
+            220,
+            185
+          ],
+          "reason": "M4 sidebar entries Bảng mã/Gõ tắt omitted by plan, shifting Hệ thống group upward in this phase"
+        },
+        {
+          "rect": [
+            245,
+            192,
+            550,
+            54
+          ],
+          "reason": "M4 typing methods Simple Telex/VIQR are disabled placeholders pending engine (plan M4)"
+        },
+        {
+          "rect": [
+            245,
+            490,
+            550,
+            210
+          ],
+          "reason": "M4 spelling/auto-restore section intentionally not shown before engine exists"
+        }
+      ]
+    },
+    {
+      "name": "settings-shortcuts",
+      "section": "Settings",
+      "scale": 2,
+      "oracle": "SettingsShortcuts/default.png",
+      "crop": [
+        80,
+        80,
+        1640,
+        1400
+      ],
+      "masks": [
+        {
+          "rect": [
+            0,
+            0,
+            80,
+            40
+          ],
+          "reason": "OS native traffic lights not drawn by the GPUI offscreen driver"
+        },
+        {
+          "rect": [
+            0,
+            0,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            808,
+            0,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            0,
+            688,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            808,
+            688,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            0,
+            195,
+            220,
+            185
+          ],
+          "reason": "M4 sidebar entries Bảng mã/Gõ tắt omitted by plan, shifting Hệ thống group upward in this phase"
+        }
+      ]
+    },
+    {
+      "name": "settings-shortcuts-lang_en",
+      "section": "Settings",
+      "scale": 2,
+      "oracle": "SettingsShortcuts/lang_en.png",
+      "crop": [
+        80,
+        80,
+        1640,
+        1400
+      ],
+      "masks": [
+        {
+          "rect": [
+            0,
+            0,
+            80,
+            40
+          ],
+          "reason": "OS native traffic lights not drawn by the GPUI offscreen driver"
+        },
+        {
+          "rect": [
+            0,
+            0,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            808,
+            0,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            0,
+            688,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            808,
+            688,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            0,
+            195,
+            220,
+            185
+          ],
+          "reason": "M4 sidebar entries Bảng mã/Gõ tắt omitted by plan, shifting Hệ thống group upward in this phase"
+        }
+      ]
+    },
+    {
+      "name": "settings-privacy",
+      "section": "Settings",
+      "scale": 2,
+      "oracle": "SettingsPrivacy/default.png",
+      "crop": [
+        80,
+        80,
+        1640,
+        1400
+      ],
+      "masks": [
+        {
+          "rect": [
+            0,
+            0,
+            80,
+            40
+          ],
+          "reason": "OS native traffic lights not drawn by the GPUI offscreen driver"
+        },
+        {
+          "rect": [
+            0,
+            0,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            808,
+            0,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            0,
+            688,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            808,
+            688,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            0,
+            195,
+            220,
+            185
+          ],
+          "reason": "M4 sidebar entries Bảng mã/Gõ tắt omitted by plan, shifting Hệ thống group upward in this phase"
+        }
+      ]
+    },
+    {
+      "name": "settings-privacy-lang_en",
+      "section": "Settings",
+      "scale": 2,
+      "oracle": "SettingsPrivacy/lang_en.png",
+      "crop": [
+        80,
+        80,
+        1640,
+        1400
+      ],
+      "masks": [
+        {
+          "rect": [
+            0,
+            0,
+            80,
+            40
+          ],
+          "reason": "OS native traffic lights not drawn by the GPUI offscreen driver"
+        },
+        {
+          "rect": [
+            0,
+            0,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            808,
+            0,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            0,
+            688,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            808,
+            688,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            0,
+            195,
+            220,
+            185
+          ],
+          "reason": "M4 sidebar entries Bảng mã/Gõ tắt omitted by plan, shifting Hệ thống group upward in this phase"
+        }
+      ]
+    },
+    {
+      "name": "settings-about",
+      "section": "Settings",
+      "scale": 2,
+      "oracle": "SettingsAbout/default.png",
+      "crop": [
+        80,
+        80,
+        1640,
+        1400
+      ],
+      "masks": [
+        {
+          "rect": [
+            0,
+            0,
+            80,
+            40
+          ],
+          "reason": "OS native traffic lights not drawn by the GPUI offscreen driver"
+        },
+        {
+          "rect": [
+            0,
+            0,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            808,
+            0,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            0,
+            688,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            808,
+            688,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            0,
+            195,
+            220,
+            185
+          ],
+          "reason": "M4 sidebar entries Bảng mã/Gõ tắt omitted by plan, shifting Hệ thống group upward in this phase"
+        },
+        {
+          "rect": [
+            580,
+            238,
+            215,
+            26
+          ],
+          "reason": "Real build version/build id replaces golden placeholder text"
+        },
+        {
+          "rect": [
+            650,
+            328,
+            145,
+            26
+          ],
+          "reason": "Real MIT license replaces golden placeholder text"
+        }
+      ]
+    },
+    {
+      "name": "settings-about-lang_en",
+      "section": "Settings",
+      "scale": 2,
+      "oracle": "SettingsAbout/lang_en.png",
+      "crop": [
+        80,
+        80,
+        1640,
+        1400
+      ],
+      "masks": [
+        {
+          "rect": [
+            0,
+            0,
+            80,
+            40
+          ],
+          "reason": "OS native traffic lights not drawn by the GPUI offscreen driver"
+        },
+        {
+          "rect": [
+            0,
+            0,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            808,
+            0,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            0,
+            688,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            808,
+            688,
+            12,
+            12
+          ],
+          "reason": "window corner radius over page background"
+        },
+        {
+          "rect": [
+            0,
+            195,
+            220,
+            185
+          ],
+          "reason": "M4 sidebar entries Bảng mã/Gõ tắt omitted by plan, shifting Hệ thống group upward in this phase"
+        },
+        {
+          "rect": [
+            580,
+            238,
+            215,
+            26
+          ],
+          "reason": "Real build version/build id replaces golden placeholder text"
+        },
+        {
+          "rect": [
+            650,
+            328,
+            145,
+            26
+          ],
+          "reason": "Real MIT license replaces golden placeholder text"
+        }
+      ]
+    },
+    {
+      "name": "dialog-record",
+      "section": "Dialogs",
+      "scale": 2,
+      "oracle": "Dialogs/default.png",
+      "crop": [
+        800,
+        152,
+        600,
+        356
+      ],
+      "masks": [],
+      "capture_probe": "id:shortcut-recorder-panel",
+      "threshold": {
+        "max_changed_ratio": 0.06,
+        "max_rmse": 0.14,
+        "max_masked_changed_ratio": 0.07,
+        "max_unmasked_changed_ratio": 0.004,
+        "max_unmasked_rmse": 0.012
+      }
+    },
+    {
+      "name": "dialog-record-lang_en",
+      "section": "Dialogs",
+      "scale": 2,
+      "oracle": "Dialogs/lang_en.png",
+      "crop": [
+        800,
+        152,
+        600,
+        356
+      ],
+      "masks": [],
+      "capture_probe": "id:shortcut-recorder-panel",
+      "threshold": {
+        "max_changed_ratio": 0.06,
+        "max_rmse": 0.14,
+        "max_masked_changed_ratio": 0.07,
+        "max_unmasked_changed_ratio": 0.004,
+        "max_unmasked_rmse": 0.012
+      }
+    },
+    {
+      "name": "dialog-conflict",
+      "section": "Dialogs",
+      "scale": 2,
+      "oracle": "Dialogs/default.png",
+      "crop": [
+        160,
+        152,
+        560,
+        526
+      ],
+      "masks": [],
+      "capture_probe": "id:shortcut-conflict-dialog",
+      "capture_margin": 1,
+      "threshold": {
+        "max_changed_ratio": 0.06,
+        "max_rmse": 0.14,
+        "max_masked_changed_ratio": 0.07,
+        "max_unmasked_changed_ratio": 0.004,
+        "max_unmasked_rmse": 0.012
+      }
+    },
+    {
+      "name": "dialog-conflict-lang_en",
+      "section": "Dialogs",
+      "scale": 2,
+      "oracle": "Dialogs/lang_en.png",
+      "crop": [
+        160,
+        152,
+        560,
+        526
+      ],
+      "masks": [],
+      "capture_probe": "id:shortcut-conflict-dialog",
+      "capture_margin": 1,
+      "threshold": {
+        "max_changed_ratio": 0.06,
+        "max_rmse": 0.14,
+        "max_masked_changed_ratio": 0.07,
+        "max_unmasked_changed_ratio": 0.004,
+        "max_unmasked_rmse": 0.012
+      }
+    },
+    {
+      "name": "dialog-restore",
+      "section": "Dialogs",
+      "scale": 2,
+      "oracle": "Dialogs/default.png",
+      "crop": [
+        1480,
+        152,
+        560,
+        526
+      ],
+      "masks": [],
+      "capture_probe": "id:restore-typing-dialog",
+      "capture_margin": 1,
+      "threshold": {
+        "max_changed_ratio": 0.06,
+        "max_rmse": 0.14,
+        "max_masked_changed_ratio": 0.07,
+        "max_unmasked_changed_ratio": 0.004,
+        "max_unmasked_rmse": 0.012
+      }
+    },
+    {
+      "name": "dialog-restore-lang_en",
+      "section": "Dialogs",
+      "scale": 2,
+      "oracle": "Dialogs/lang_en.png",
+      "crop": [
+        1480,
+        152,
+        560,
+        494
+      ],
+      "masks": [],
+      "capture_probe": "id:restore-typing-dialog",
+      "capture_margin": 1,
+      "threshold": {
+        "max_changed_ratio": 0.06,
+        "max_rmse": 0.14,
+        "max_masked_changed_ratio": 0.07,
+        "max_unmasked_changed_ratio": 0.004,
+        "max_unmasked_rmse": 0.012
+      }
+    }
+  ]
+}

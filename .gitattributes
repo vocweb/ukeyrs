@@ -1,0 +1,4 @@
+# 日本語: Windows でも LF の改行を保ち、rustfmt の判定を揃えます。
+# Tiếng Việt: Giữ xuống dòng LF kể cả trên Windows để đồng nhất kiểm tra định dạng.
+* text=auto eol=lf
+*.ttf binary

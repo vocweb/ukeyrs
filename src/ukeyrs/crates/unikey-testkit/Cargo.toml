@@ -1,0 +1,16 @@
+[package]
+name = "unikey-testkit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+unikey-core.workspace = true
+unikey-ffi = { path = "../unikey-ffi" }
+serde_json = "=1.0.150"
+sha2 = "=0.10.9"
+
+[lints]
+workspace = true

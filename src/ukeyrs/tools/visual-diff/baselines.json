@@ -1,0 +1,311 @@
+{
+  "schema": 1,
+  "description": "Crop oracle nội bộ cho gallery parity. Golden không được commit; docs/design bị ignore.",
+  "oracle_root": "../../../../docs/design/oracle/golden",
+  "color_sample_tolerance": 6,
+  "thresholds": {
+    "channel_tolerance": 48,
+    "edge_threshold": 12,
+    "max_changed_ratio": 0.045,
+    "max_rmse": 0.11,
+    "max_masked_changed_ratio": 0.045,
+    "max_unmasked_changed_ratio": 0.004,
+    "max_unmasked_rmse": 0.012
+  },
+  "baselines": [
+    {
+      "name": "colors",
+      "section": "colors",
+      "logical_size": [
+        1312,
+        132
+      ],
+      "scale": 2,
+      "oracle": "Foundations/default.png",
+      "crop": [
+        128,
+        448,
+        2624,
+        264
+      ],
+      "probes": [],
+      "color_samples": [
+        {
+          "name": "token.window",
+          "x": 86.9,
+          "y": 38
+        },
+        {
+          "name": "token.title_bar",
+          "x": 276.6,
+          "y": 38
+        },
+        {
+          "name": "token.sidebar",
+          "x": 466.3,
+          "y": 38
+        },
+        {
+          "name": "token.group_box",
+          "x": 656.0,
+          "y": 38
+        },
+        {
+          "name": "token.border",
+          "x": 845.7,
+          "y": 38
+        },
+        {
+          "name": "token.input",
+          "x": 1035.4,
+          "y": 38
+        }
+      ]
+    },
+    {
+      "name": "typography",
+      "section": "typography",
+      "logical_size": [
+        640,
+        344
+      ],
+      "scale": 2,
+      "oracle": "Foundations/default.png",
+      "crop": [
+        128,
+        1316,
+        1280,
+        688
+      ],
+      "probes": [],
+      "color_samples": [
+        {
+          "name": "typography.page",
+          "x": 600.0,
+          "y": 30
+        }
+      ]
+    },
+    {
+      "name": "buttons",
+      "section": "buttons",
+      "logical_size": [
+        428,
+        92
+      ],
+      "scale": 2,
+      "oracle": "Foundations/default.png",
+      "crop": [
+        128,
+        2146,
+        856,
+        184
+      ],
+      "probes": [
+        "parity-button-primary",
+        "parity-button-secondary",
+        "parity-button-ghost",
+        "parity-button-danger"
+      ],
+      "color_samples": [
+        {
+          "name": "button.primary.bg",
+          "x": 20,
+          "y": 60
+        },
+        {
+          "name": "button.secondary.bg",
+          "x": 111,
+          "y": 60
+        },
+        {
+          "name": "button.danger.bg",
+          "x": 235,
+          "y": 60
+        },
+        {
+          "name": "card.group_box.bg",
+          "x": 300,
+          "y": 85
+        }
+      ]
+    },
+    {
+      "name": "switches",
+      "section": "switches",
+      "logical_size": [
+        428,
+        92
+      ],
+      "scale": 2,
+      "oracle": "Foundations/default.png",
+      "crop": [
+        1898,
+        2146,
+        856,
+        184
+      ],
+      "probes": [
+        "parity-switch-on",
+        "parity-switch-off"
+      ],
+      "color_samples": [
+        {
+          "name": "switch.primary.bg",
+          "x": 20,
+          "y": 60
+        },
+        {
+          "name": "switch.off.bg",
+          "x": 88,
+          "y": 60
+        },
+        {
+          "name": "card.group_box.bg",
+          "x": 300,
+          "y": 85
+        }
+      ]
+    },
+    {
+      "name": "inputs",
+      "section": "inputs",
+      "logical_size": [
+        428,
+        92
+      ],
+      "scale": 2,
+      "oracle": "Foundations/default.png",
+      "crop": [
+        128,
+        2578,
+        856,
+        184
+      ],
+      "probes": [
+        "parity-input"
+      ],
+      "color_samples": [
+        {
+          "name": "input.bg",
+          "x": 220,
+          "y": 60
+        },
+        {
+          "name": "card.group_box.bg",
+          "x": 300,
+          "y": 85
+        }
+      ]
+    },
+    {
+      "name": "settings_rows",
+      "section": "settings_rows",
+      "logical_size": [
+        560,
+        148
+      ],
+      "scale": 2,
+      "oracle": "SettingsGeneral/default.png",
+      "crop": [
+        560,
+        200,
+        1120,
+        296
+      ],
+      "probes": [
+        "parity-settings-group",
+        "parity-setting-language",
+        "parity-setting-theme",
+        "parity-setting-select"
+      ],
+      "color_samples": [
+        {
+          "name": "settings.group_box.bg",
+          "x": 300,
+          "y": 40
+        },
+        {
+          "name": "select.secondary.bg",
+          "x": 480,
+          "y": 62
+        }
+      ]
+    },
+    {
+      "name": "dialog",
+      "section": "dialog",
+      "logical_size": [
+        372,
+        300
+      ],
+      "scale": 2,
+      "oracle": "Dialogs/default.png",
+      "crop": [
+        2088,
+        96,
+        744,
+        600
+      ],
+      "probes": [
+        "parity-dialog-shortcut",
+        "parity-dialog-replacement",
+        "parity-dialog-cancel",
+        "parity-dialog-save"
+      ],
+      "color_samples": [
+        {
+          "name": "dialog.card.bg",
+          "x": 300,
+          "y": 60
+        },
+        {
+          "name": "dialog.input1.bg",
+          "x": 300,
+          "y": 112
+        },
+        {
+          "name": "dialog.input2.bg",
+          "x": 300,
+          "y": 194
+        },
+        {
+          "name": "dialog.cancel.bg",
+          "x": 233,
+          "y": 240
+        },
+        {
+          "name": "dialog.save.disabled.bg",
+          "x": 292,
+          "y": 240
+        }
+      ]
+    },
+    {
+      "name": "stepper",
+      "section": "stepper",
+      "logical_size": [
+        182,
+        150
+      ],
+      "scale": 2,
+      "oracle": "Onboarding/step_1.png",
+      "crop": [
+        110,
+        294,
+        364,
+        300
+      ],
+      "probes": [
+        "parity-stepper"
+      ],
+      "color_samples": [
+        {
+          "name": "stepper.page",
+          "x": 170,
+          "y": 20
+        }
+      ]
+    }
+  ]
+}
