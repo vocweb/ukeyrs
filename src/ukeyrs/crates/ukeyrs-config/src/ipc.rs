@@ -333,8 +333,6 @@ pub struct ConfigIpcServer {
     endpoint: IpcEndpoint,
     stop: Arc<AtomicBool>,
     join: Option<JoinHandle<()>>,
-    #[cfg(windows)]
-    pipe: std::os::windows::io::OwnedHandle,
     #[cfg(unix)]
     socket_path: Option<PathBuf>,
 }
@@ -347,7 +345,7 @@ impl ConfigIpcServer {
         #[cfg(unix)]
         let (socket_path, join) = start_unix_server(&endpoint, channel, Arc::clone(&stop))?;
         #[cfg(windows)]
-        let (pipe, join) = start_windows_server(&endpoint, channel, Arc::clone(&stop))?;
+        let join = start_windows_server(&endpoint, channel, Arc::clone(&stop))?;
         #[cfg(not(any(unix, windows)))]
         {
             let _ = (endpoint, channel, stop);
@@ -359,8 +357,6 @@ impl ConfigIpcServer {
             endpoint,
             stop,
             join: Some(join),
-            #[cfg(windows)]
-            pipe,
             #[cfg(unix)]
             socket_path,
         })
@@ -385,14 +381,10 @@ impl ConfigIpcServer {
         if let Some(worker) = self.join.as_ref() {
             use std::os::windows::io::AsRawHandle;
             use windows_sys::Win32::System::IO::CancelSynchronousIo;
-            use windows_sys::Win32::System::Pipes::DisconnectNamedPipe;
 
-            // 未読応答の flush も切断で解除し、ハンドルはワーカー終了後まで所有する。
-            // Ngắt kết nối để giải phóng cả flush của phản hồi chưa đọc, giữ handle đến khi worker kết thúc.
+            // 接続待ちは接続で起こし、接続後の読み書きは同期 I/O のキャンセルで解除する。
+            // Đánh thức trạng thái chờ kết nối và hủy I/O đồng bộ để giải phóng đọc ghi đã kết nối.
             while !worker.is_finished() {
-                // 安全性: 所有ハンドルは join が終わるまで有効で、ここでは切断だけを行う。
-                // An toàn: Handle sở hữu còn hợp lệ đến sau join; ở đây chỉ ngắt kết nối.
-                unsafe { DisconnectNamedPipe(self.pipe.as_raw_handle()) };
                 windows_ipc::wake_server(&self.endpoint);
                 unsafe { CancelSynchronousIo(worker.as_raw_handle()) };
                 std::thread::sleep(Duration::from_millis(10));
@@ -604,8 +596,8 @@ mod windows_ipc {
     };
     use windows_sys::Win32::Security::{PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES};
     use windows_sys::Win32::Storage::FileSystem::{
-        CreateFileW, FILE_ATTRIBUTE_NORMAL, FILE_FLAG_FIRST_PIPE_INSTANCE, FlushFileBuffers,
-        OPEN_EXISTING, PIPE_ACCESS_DUPLEX, ReadFile, WriteFile,
+        CreateFileW, FILE_ATTRIBUTE_NORMAL, FILE_FLAG_FIRST_PIPE_INSTANCE, OPEN_EXISTING,
+        PIPE_ACCESS_DUPLEX, ReadFile, WriteFile,
     };
     use windows_sys::Win32::System::Pipes::{
         ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, PIPE_READMODE_BYTE,
@@ -625,7 +617,7 @@ mod windows_ipc {
             .collect()
     }
 
-    pub(super) fn create_pipe_instance(name: &str) -> std::io::Result<HANDLE> {
+    pub(super) fn create_pipe_instance(name: &str, first: bool) -> std::io::Result<HANDLE> {
         let name_w = wide(name);
         let sddl = wide("D:P(A;;FA;;;OW)");
         let mut descriptor: PSECURITY_DESCRIPTOR = std::ptr::null_mut();
@@ -647,12 +639,16 @@ mod windows_ipc {
             lpSecurityDescriptor: descriptor,
             bInheritHandle: 0,
         };
+        let mut open_mode = PIPE_ACCESS_DUPLEX;
+        if first {
+            open_mode |= FILE_FLAG_FIRST_PIPE_INSTANCE;
+        }
         // 安全性: 名前・属性・記述子は呼び出しの間だけ有効です。
         // An toàn: Tên, thuộc tính và descriptor chỉ cần hợp lệ trong lời gọi.
         let handle = unsafe {
             CreateNamedPipeW(
                 name_w.as_ptr(),
-                PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE,
+                open_mode,
                 PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
                 PIPE_UNLIMITED_INSTANCES,
                 64 * 1024,
@@ -736,12 +732,23 @@ mod windows_ipc {
     }
 
     pub(super) fn server_loop(
+        endpoint: IpcEndpoint,
         channel: std::sync::Arc<ConfigChannel>,
         stop: std::sync::Arc<std::sync::atomic::AtomicBool>,
-        pipe: usize,
+        first_handle: Option<usize>,
     ) {
-        let pipe = pipe as HANDLE;
+        let mut pending_first = first_handle;
         while !stop.load(std::sync::atomic::Ordering::SeqCst) {
+            let pipe = match pending_first.take() {
+                Some(handle) => handle as HANDLE,
+                None => match create_pipe_instance(endpoint.as_str(), false) {
+                    Ok(pipe) => pipe,
+                    Err(_) => {
+                        std::thread::sleep(std::time::Duration::from_millis(10));
+                        continue;
+                    }
+                },
+            };
             // 安全性: 同期モードの名前付きパイプで接続を待ちます。
             // An toàn: Chờ kết nối trên named pipe ở chế độ đồng bộ.
             let connected = unsafe { ConnectNamedPipe(pipe, std::ptr::null_mut()) };
@@ -753,39 +760,44 @@ mod windows_ipc {
                 0
             };
             if stop.load(std::sync::atomic::Ordering::SeqCst) {
+                close_handle(pipe);
                 break;
             }
             if connected == 0 && error != ERROR_PIPE_CONNECTED {
-                // 安全性: 次のクライアントに備え、所有中のパイプだけを切断する。
-                // An toàn: Chỉ ngắt pipe đang sở hữu để chuẩn bị nhận client tiếp theo.
-                unsafe { DisconnectNamedPipe(pipe) };
+                close_handle(pipe);
                 continue;
             }
             let request = read_request(pipe);
             // フォーカス移動で読み取りが中断された場合、拒否応答の送信待ちで停止しない。
             // Khi đổi focus hủy lần đọc, không chờ phía gửi khung dở đọc phản hồi từ chối.
             if stop.load(std::sync::atomic::Ordering::SeqCst) {
+                close_handle(pipe);
                 break;
             }
             let response = match request {
                 Ok(payload) => process_request(&payload, &channel),
                 Err(reject) => reject_response(reject),
             };
-            if let Ok(frame) = encode_frame(&response) {
-                let _ = write_all_handle(pipe, &frame);
-                // 切断前にクライアントが応答を読み終えるまで待ちます。
-                // Chờ máy khách đọc xong phản hồi trước khi ngắt kết nối.
-                // 安全性: 有効なパイプハンドルで応答の読み取り完了を待ちます。
-                // An toàn: Chờ đọc hết phản hồi trên handle pipe hợp lệ.
-                let _ = unsafe { FlushFileBuffers(pipe) };
+            if let Ok(frame) = encode_frame(&response)
+                && write_all_handle(pipe, &frame).is_ok()
+            {
+                // クライアントは応答を読み終えると閉じるため、キャンセル可能な読み取りで待つ。
+                // Client đóng sau khi đọc hết phản hồi; chờ bằng thao tác đọc có thể hủy.
+                // 未読応答の FlushFileBuffers ではキャンセルが保証されない。
+                // Không bảo đảm hủy được FlushFileBuffers khi phản hồi chưa được đọc.
+                let mut remaining = [0_u8; 1];
+                let _ = read_exact_handle(pipe, &mut remaining);
             }
-            // 安全性: 同じ所有ハンドルを再利用し、join の後だけ閉じる。
-            // An toàn: Dùng lại cùng handle sở hữu và chỉ đóng sau join.
-            unsafe { DisconnectNamedPipe(pipe) };
+            // 安全性: 有効なハンドルを切断して閉じ、次のインスタンスを作る。
+            // An toàn: Ngắt và đóng handle hợp lệ rồi tạo instance tiếp theo.
+            unsafe {
+                DisconnectNamedPipe(pipe);
+                CloseHandle(pipe);
+            }
         }
-        // 安全性: 終了時にも接続を解除し、ハンドルの解放は所有側に任せる。
-        // An toàn: Ngắt kết nối khi kết thúc, để phía sở hữu giải phóng handle.
-        unsafe { DisconnectNamedPipe(pipe) };
+        if let Some(handle) = pending_first {
+            close_handle(handle as HANDLE);
+        }
     }
 
     fn read_request(pipe: HANDLE) -> Result<Vec<u8>, RejectCode> {
@@ -894,11 +906,10 @@ fn start_windows_server(
     endpoint: &IpcEndpoint,
     channel: Arc<ConfigChannel>,
     stop: Arc<AtomicBool>,
-) -> Result<(std::os::windows::io::OwnedHandle, JoinHandle<()>), IpcError> {
-    use std::os::windows::io::{FromRawHandle, OwnedHandle};
-    use windows_sys::Win32::Foundation::{ERROR_ACCESS_DENIED, ERROR_PIPE_BUSY};
+) -> Result<JoinHandle<()>, IpcError> {
+    use windows_sys::Win32::Foundation::{CloseHandle, ERROR_ACCESS_DENIED, ERROR_PIPE_BUSY};
 
-    let first_handle = match windows_ipc::create_pipe_instance(endpoint.as_str()) {
+    let first_handle = match windows_ipc::create_pipe_instance(endpoint.as_str(), true) {
         Ok(handle) => handle,
         Err(error)
             if error.raw_os_error() == Some(ERROR_ACCESS_DENIED as i32)
@@ -909,16 +920,21 @@ fn start_windows_server(
         Err(error) => return Err(IpcError::Io(error)),
     };
     let first_handle_usize = first_handle as usize;
-    // 安全性: 作成したパイプの唯一の所有権を取得し、ワーカー終了後まで保持する。
-    // An toàn: Nhận quyền sở hữu duy nhất của pipe vừa tạo và giữ đến khi worker kết thúc.
-    let pipe = unsafe { OwnedHandle::from_raw_handle(first_handle) };
+    let endpoint = endpoint.clone();
     let thread = thread::Builder::new()
         .name("ukeyrs-config-ipc".into())
         .spawn(move || {
-            windows_ipc::server_loop(channel, stop, first_handle_usize);
-        })
-        .map_err(IpcError::Io)?;
-    Ok((pipe, thread))
+            windows_ipc::server_loop(endpoint, channel, stop, Some(first_handle_usize));
+        });
+    match thread {
+        Ok(handle) => Ok(handle),
+        Err(error) => {
+            // 安全性: 起動に失敗したパイプハンドルを一度だけ閉じる。
+            // An toàn: Đóng handle pipe một lần nếu không khởi động được luồng.
+            unsafe { CloseHandle(first_handle) };
+            Err(IpcError::Io(error))
+        }
+    }
 }
 
 #[cfg(windows)]
