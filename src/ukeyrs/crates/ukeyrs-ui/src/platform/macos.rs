@@ -13,11 +13,11 @@ use super::{run_command, validate_config_path, validate_https_url};
 
 /// UKeyRs 入力ソースの識別子です（M2 の IMK バンドルと一致させます）。
 /// Mã nhận diện nguồn nhập UKeyRs (khớp với gói IMK ở M2).
-pub const UKEYRS_INPUT_SOURCE_ID: &str = "com.vocweb.ukeyrs";
+pub const UKEYRS_INPUT_SOURCE_ID: &str = "com.vocweb.inputmethod.ukeyrs";
 
 /// UKeyRs 入力モードの TIS 識別子です（単一モードの input method 用）。
 /// Mã TIS của chế độ nhập UKeyRs (dùng cho input method một mode).
-pub const UKEYRS_INPUT_MODE_ID: &str = "com.vocweb.ukeyrs.vietnamese";
+pub const UKEYRS_INPUT_MODE_ID: &str = "com.vocweb.inputmethod.ukeyrs.vietnamese";
 
 /// 現在の入力ソースが UKeyRs 本体またはその入力モードか判定します。
 /// Kiểm tra nguồn nhập hiện tại có phải UKeyRs hoặc mode nhập của nó hay không.
@@ -25,7 +25,7 @@ pub const UKEYRS_INPUT_MODE_ID: &str = "com.vocweb.ukeyrs.vietnamese";
 pub fn is_ukeyrs_input_source_id(id: &str) -> bool {
     id == UKEYRS_INPUT_SOURCE_ID
         || id == UKEYRS_INPUT_MODE_ID
-        || id.starts_with("com.vocweb.ukeyrs.")
+        || id.starts_with("com.vocweb.inputmethod.ukeyrs.")
 }
 
 /// macOS の既定ショートカットとして OS が予約する組み合わせです。
@@ -88,6 +88,27 @@ impl PlatformHost for MacPlatformHost {
             return PlatformOutcome::Failed(reason);
         }
         run_command("/usr/bin/open", &[url])
+    }
+
+    fn open_installed_apps(&self) -> PlatformOutcome {
+        let Ok(exe) = std::env::current_exe() else {
+            return PlatformOutcome::Unavailable;
+        };
+        let mut package = exe.clone();
+        for ancestor in exe.ancestors() {
+            if ancestor.extension().is_some_and(|ext| ext == "app") {
+                package = ancestor.to_path_buf();
+                break;
+            }
+        }
+        self.reveal_config_file(&package)
+    }
+
+    fn open_notification_settings(&self) -> PlatformOutcome {
+        run_command(
+            "/usr/bin/open",
+            &["x-apple.systempreferences:com.apple.Notifications-Settings.extension"],
+        )
     }
 
     fn app_metadata(&self) -> AppMetadata {
@@ -173,8 +194,10 @@ mod tests {
     fn source_id_matches_parent_or_mode_prefix_only() {
         assert!(is_ukeyrs_input_source_id(UKEYRS_INPUT_SOURCE_ID));
         assert!(is_ukeyrs_input_source_id(UKEYRS_INPUT_MODE_ID));
-        assert!(is_ukeyrs_input_source_id("com.vocweb.ukeyrs.other"));
-        assert!(!is_ukeyrs_input_source_id("com.vocweb.ukeyrs2"));
+        assert!(is_ukeyrs_input_source_id(
+            "com.vocweb.inputmethod.ukeyrs.other"
+        ));
+        assert!(!is_ukeyrs_input_source_id("com.vocweb.inputmethod.ukeyrs2"));
         assert!(!is_ukeyrs_input_source_id("com.apple.keylayout.US"));
     }
 }

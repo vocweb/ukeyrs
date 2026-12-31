@@ -43,3 +43,12 @@ UI assets and third-party notices (ukeyrs-ui):
   pinned Inter Bold glyph outline under SIL OFL 1.1; distributed under the
   project's MIT License. Vector assets are generated so the mark does not
   depend on fonts available on the host OS.
+- `unicode-normalization` 0.1.26 (https://github.com/unicode-rs/unicode-normalization),
+  used in `ukeyrs-ui` for NFC/NFD: dual-licensed MIT OR Apache-2.0.
+- Vietnamese charset mapping data (`src/ukeyrs/crates/ukeyrs-ui/assets/charset-mapping.tsv`)
+  for TCVN3 (ABC), VNI Windows and VIQR conversion: character mapping facts
+  checked against the public comparison chart at
+  https://vietunicode.sourceforge.net/charset/ (accessed 2026-12-24). No UniKey,
+  X-UniKey or fcitx5-unikey source code or data table was copied; the chart page
+  states no license, so treat the mapping as independent standard character
+  facts and review attribution before distribution if required.

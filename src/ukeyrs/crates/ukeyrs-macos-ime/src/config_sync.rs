@@ -41,6 +41,37 @@ pub struct ConfigRuntime {
     cached: AppConfig,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum LocalChannelUpdate {
+    /// チャネルへ新しい改訂番号を適用しました。
+    /// Đã áp dụng bản sửa đổi mới vào kênh.
+    Applied,
+    /// 監視経路が同じ改訂番号をすでに適用しています。
+    /// Đường theo dõi đã áp dụng cùng bản sửa đổi.
+    AlreadyCurrent,
+    /// チャネルには別のより新しいスナップショットがあります。
+    /// Kênh đang giữ ảnh chụp mới hơn.
+    ChannelNewer(AppConfig),
+    /// 設定値の検証などでチャネルが拒否しました。
+    /// Kênh từ chối vì lý do xác thực hoặc dữ liệu.
+    Rejected(RejectCode),
+}
+
+fn apply_local_to_channel(channel: &ConfigChannel, updated: &AppConfig) -> LocalChannelUpdate {
+    match channel.apply(updated) {
+        Ok(_) => LocalChannelUpdate::Applied,
+        Err(RejectCode::StaleRevision) => {
+            let snapshot = channel.snapshot();
+            if snapshot == *updated {
+                LocalChannelUpdate::AlreadyCurrent
+            } else {
+                LocalChannelUpdate::ChannelNewer(snapshot)
+            }
+        }
+        Err(code) => LocalChannelUpdate::Rejected(code),
+    }
+}
+
 impl ConfigRuntime {
     /// 設定を読み込み、IPC と監視フォールバックを開始します。
     /// Đọc cấu hình, bắt đầu IPC và theo dõi dự phòng.
@@ -124,34 +155,47 @@ impl ConfigRuntime {
         F: FnMut(&mut AppConfig),
     {
         self.refresh();
-        let mut last_error = None;
-        for _ in 0..3 {
+        let mut attempts = 0_u8;
+        loop {
+            attempts += 1;
             let base_revision = self.cached.revision;
             match self.store.update(base_revision, |config| {
                 mutate(config);
                 Ok(())
             }) {
-                Ok(updated) => {
-                    if let Err(code) = self.channel.apply_recovered(&updated) {
+                Ok(updated) => match apply_local_to_channel(&self.channel, &updated) {
+                    LocalChannelUpdate::Applied | LocalChannelUpdate::AlreadyCurrent => {
+                        self.cached = updated.clone();
+                        return Ok(updated);
+                    }
+                    LocalChannelUpdate::ChannelNewer(snapshot) => {
+                        // 並行書き込みでチャネルが先に進んでいる場合は、古いスナップショットで上書きしません。
+                        // Kênh đã tiến trước do ghi song song thì không ghi đè bằng ảnh chụp cũ.
+                        self.cached = snapshot;
+                        if attempts >= 3 {
+                            return Err(BridgeError::Config(ConfigError::RevisionConflict {
+                                expected: base_revision,
+                                actual: self.cached.revision,
+                            }));
+                        }
+                    }
+                    LocalChannelUpdate::Rejected(code) => {
                         return Err(BridgeError::ConfigRejected(code));
                     }
-                    self.cached = updated.clone();
-                    return Ok(updated);
-                }
+                },
                 Err(ConfigError::RevisionConflict { .. }) => {
                     let error = ConfigError::RevisionConflict {
                         expected: base_revision,
                         actual: self.store.load().map(|o| o.config.revision).unwrap_or(0),
                     };
                     self.reload_from_store()?;
-                    last_error = Some(error);
+                    if attempts >= 3 {
+                        return Err(BridgeError::Config(error));
+                    }
                 }
                 Err(error) => return Err(BridgeError::Config(error)),
             }
         }
-        Err(BridgeError::Config(
-            last_error.unwrap_or(ConfigError::RevisionOverflow),
-        ))
     }
 
     fn reload_from_store(&mut self) -> Result<(), BridgeError> {
@@ -195,5 +239,67 @@ impl Drop for ConfigRuntime {
             server.shutdown();
         }
         let _ = self.watch.take();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ukeyrs_config::InputMode;
+
+    #[test]
+    fn local_update_never_overwrites_newer_channel_snapshot() {
+        let initial = AppConfig::default();
+        let channel = ConfigChannel::new(initial.clone());
+        let newer = AppConfig {
+            revision: 5,
+            mode: InputMode::Direct,
+            ..initial.clone()
+        };
+        channel.apply(&newer).expect("apply newer");
+        let stale = AppConfig {
+            revision: 3,
+            ..initial
+        };
+        let outcome = apply_local_to_channel(&channel, &stale);
+        assert!(
+            matches!(&outcome, LocalChannelUpdate::ChannelNewer(snapshot) if snapshot.revision == 5),
+            "unexpected outcome: {outcome:?}"
+        );
+        assert_eq!(channel.revision(), 5);
+        assert_eq!(channel.snapshot().mode, InputMode::Direct);
+    }
+
+    #[test]
+    fn local_update_accepts_equal_revision_already_applied_by_watcher() {
+        let initial = AppConfig::default();
+        let channel = ConfigChannel::new(initial.clone());
+        let updated = AppConfig {
+            revision: 1,
+            mode: InputMode::Direct,
+            ..initial
+        };
+        channel.apply(&updated).expect("apply updated");
+        assert_eq!(
+            apply_local_to_channel(&channel, &updated),
+            LocalChannelUpdate::AlreadyCurrent
+        );
+    }
+
+    #[test]
+    fn local_update_applies_monotonically() {
+        let initial = AppConfig::default();
+        let channel = ConfigChannel::new(initial.clone());
+        let updated = AppConfig {
+            revision: 1,
+            mode: InputMode::Direct,
+            ..initial
+        };
+        assert_eq!(
+            apply_local_to_channel(&channel, &updated),
+            LocalChannelUpdate::Applied
+        );
+        assert_eq!(channel.revision(), 1);
+        assert_eq!(channel.snapshot().mode, InputMode::Direct);
     }
 }

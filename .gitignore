@@ -1,11 +1,13 @@
 # Tài liệu nội bộ, thiết kế và kế hoạch không đưa lên mã nguồn công khai
 # 公開リポジトリに含めない内部資料・設計・計画
-/docs/project/
-/docs/prompt/
-/docs/design/
+/docs/
 /plans/
 /outputs/
 /AGENTS.md
+
+# Công cụ thiết kế nội bộ dùng cho đối chiếu giao diện cục bộ
+# ローカルの画面照合用の内部デザインツール
+/src/ukeyrs/tools/design-oracle/
 
 # Cấu hình công cụ agent và trình soạn cục bộ
 # ローカルのエージェント設定とエディタ設定

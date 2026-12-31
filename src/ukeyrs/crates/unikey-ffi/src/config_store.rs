@@ -245,6 +245,16 @@ fn charset_from_config(charset: ConfigCharset) -> Charset {
     }
 }
 
+impl TryFrom<&AppConfig> for UnikeyConfig {
+    type Error = i32;
+
+    fn try_from(app: &AppConfig) -> Result<Self, Self::Error> {
+        config_snapshot(app)
+            .map(|snapshot| snapshot.config)
+            .map_err(|status| status as i32)
+    }
+}
+
 fn config_snapshot(app: &AppConfig) -> Result<UnikeyConfigSnapshot, Status> {
     let core = TypingConfig {
         method: typing_method_from_config(app.typing_method),

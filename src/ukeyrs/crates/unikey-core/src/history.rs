@@ -24,6 +24,9 @@ pub(crate) struct Slot {
     /// このスロットへ畳み込まれた生キーイベント数です。
     /// Số sự kiện phím gốc được gộp vào ô này.
     pub raw_keys: u16,
+    /// uow の o を消して残った ư と、w 単独の ư を区別します。
+    /// Phân biệt ư gõ bằng w với ư còn lại sau khi xóa ơ trong ươ.
+    pub from_w: bool,
 }
 
 impl Slot {
@@ -35,6 +38,7 @@ impl Slot {
         shape: Shape::None,
         literal: None,
         raw_keys: 0,
+        from_w: false,
     };
 
     /// 入力された ASCII 文字スロットを作ります。
@@ -47,6 +51,7 @@ impl Slot {
             shape: Shape::None,
             literal: None,
             raw_keys: 1,
+            from_w: false,
         }
     }
 
@@ -60,6 +65,7 @@ impl Slot {
             shape: Shape::None,
             literal: Some(ch),
             raw_keys: 1,
+            from_w: false,
         }
     }
 

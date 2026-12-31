@@ -139,8 +139,11 @@ gpui_kit::assets::icon_assets!(
         Lock,
         Minus,
         MousePointerClick,
+        Package,
         Pencil,
         Plus,
+        Puzzle,
+        RefreshCw,
         RotateCcw,
         Scale,
         Search,
@@ -149,6 +152,7 @@ gpui_kit::assets::icon_assets!(
         SpellCheck,
         SquarePlus,
         Terminal,
+        Trash,
         TriangleAlert,
         Upload,
         WifiOff,
@@ -222,6 +226,31 @@ const APP_FILES: &[(&str, &[u8])] = app_files! {
 /// Số file ứng dụng được nhúng trực tiếp trong `AppAssets`.
 /// `AppAssets` に直接埋め込むアプリファイル数。
 pub const APP_ASSETS_COUNT: usize = APP_FILES.len();
+
+/// Nguồn asset cho giao diện tham chiếu: icon GPUI Kit trước, rồi bundle mặc định.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct ReferenceAssets;
+
+impl AssetSource for ReferenceAssets {
+    fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
+        if let Some(bytes) = LucideFallback.load(path)? {
+            return Ok(Some(bytes));
+        }
+        gpui_kit::assets::Assets.load(path)
+    }
+
+    fn list(&self, path: &str) -> Result<Vec<SharedString>> {
+        let mut paths: BTreeSet<String> = LucideFallback
+            .list(path)?
+            .into_iter()
+            .map(|item| item.to_string())
+            .collect();
+        if let Ok(defaults) = gpui_kit::assets::Assets.list(path) {
+            paths.extend(defaults.into_iter().map(|item| item.to_string()));
+        }
+        Ok(paths.into_iter().map(SharedString::from).collect())
+    }
+}
 
 impl AssetSource for AppAssets {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {

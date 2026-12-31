@@ -192,7 +192,7 @@ pub struct KeyCombo {
 
 /// 修飾キーなしで使える名前付きキーの一覧です。
 /// Danh sách phím có tên dùng được không cần phím bổ trợ khác.
-const NAMED_KEYS: &[&str] = &[
+pub(crate) const NAMED_KEYS: &[&str] = &[
     "space",
     "tab",
     "enter",
@@ -313,6 +313,19 @@ impl KeyCombo {
         &self.key
     }
 
+    /// 手動で編集した設定でも OS と基本編集操作のキーを奪わない。
+    /// Giữ phím hệ thống và lệnh soạn thảo cơ bản kể cả khi cấu hình được sửa bằng tay.
+    #[must_use]
+    pub fn reserved_on_windows(&self) -> bool {
+        let m = self.modifiers();
+        let key = self.key();
+        m.meta
+            || (m.alt && matches!(key, "tab" | "escape" | "f4" | "space"))
+            || (m.ctrl && matches!(key, "escape" | "delete"))
+            || (m.ctrl && !m.alt && !m.shift && matches!(key, "c" | "v" | "x" | "a" | "z" | "y"))
+            || (m.shift && !m.ctrl && !m.alt && key == "insert")
+    }
+
     /// 正規表記（`ctrl+alt+shift+meta+key` の順）を返します。
     /// Trả về biểu diễn chuẩn (thứ tự `ctrl+alt+shift+meta+key`).
     #[must_use]
@@ -419,6 +432,31 @@ pub struct MacroConfig {
     pub entries: Vec<MacroEntry>,
 }
 
+/// ユーザー定義の入力方式（M4）です。
+/// Kiểu gõ tự định nghĩa (M4).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct CustomMethodConfig {
+    /// 基準にする入力方式。
+    /// Kiểu gõ dùng làm cơ sở.
+    pub base: TypingMethod,
+    /// 10 個の記号キー（Sắc, Huyền, Hỏi, Ngã, Nặng, Mũ, Móc, Trăng, Gạch, Bỏ dấu）。
+    /// Mười phím dấu (Sắc, Huyền, Hỏi, Ngã, Nặng, Mũ, Móc, Trăng, Gạch, Bỏ dấu).
+    pub keys: Vec<String>,
+}
+
+impl Default for CustomMethodConfig {
+    fn default() -> Self {
+        Self {
+            base: TypingMethod::Telex,
+            keys: ["s", "f", "r", "x", "j", "aa ee oo", "w", "w", "dd", "z"]
+                .into_iter()
+                .map(str::to_owned)
+                .collect(),
+        }
+    }
+}
+
 /// 公開済みの UKeyRs 設定全体です。
 /// Toàn bộ cấu hình UKeyRs đã công bố.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -463,6 +501,9 @@ pub struct AppConfig {
     /// 省略入力設定（M4）。
     /// Cấu hình gõ tắt (M4).
     pub macros: MacroConfig,
+    /// ユーザー定義入力方式（M4）。
+    /// Kiểu gõ tự định nghĩa (M4).
+    pub custom_method: CustomMethodConfig,
     /// 初回オンボーディングを完了したか。
     /// Đã hoàn tất onboarding lần đầu hay chưa.
     pub onboarding_completed: bool,
@@ -484,6 +525,7 @@ impl Default for AppConfig {
             charset: Charset::UnicodeNfc,
             shortcut: ShortcutConfig::default(),
             macros: MacroConfig::default(),
+            custom_method: CustomMethodConfig::default(),
             onboarding_completed: false,
         }
     }
@@ -530,6 +572,13 @@ pub enum SchemaError {
         /// Chỉ số mục.
         index: usize,
     },
+    /// ユーザー定義入力方式のキー設定が不正です。
+    /// Cấu hình phím kiểu gõ tự định nghĩa không hợp lệ.
+    InvalidCustomMethodKey {
+        /// 項目インデックス。
+        /// Chỉ số mục.
+        index: usize,
+    },
     /// JSON として解析できないか、フィールド型が不正です。
     /// Không phân tích được JSON hoặc kiểu trường không hợp lệ.
     InvalidJson(String),
@@ -563,6 +612,9 @@ impl fmt::Display for SchemaError {
             }
             Self::InvalidMacroReplacement { index } => {
                 write!(f, "invalid macro replacement at index {index}")
+            }
+            Self::InvalidCustomMethodKey { index } => {
+                write!(f, "invalid custom method key at index {index}")
             }
             Self::InvalidJson(reason) => write!(f, "invalid config JSON: {reason}"),
             Self::TooLarge { bytes, max } => {
@@ -614,10 +666,17 @@ impl AppConfig {
                 return Err(SchemaError::InvalidMacroReplacement { index });
             }
         }
+        if self.custom_method.keys.len() != 10 {
+            return Err(SchemaError::InvalidCustomMethodKey { index: 10 });
+        }
+        for (index, key) in self.custom_method.keys.iter().enumerate() {
+            if key.chars().count() > 32 || contains_forbidden_control(key) {
+                return Err(SchemaError::InvalidCustomMethodKey { index });
+            }
+        }
         Ok(())
     }
 }
-
 /// 設定解析の結果です。
 /// Kết quả phân tích cấu hình.
 #[derive(Clone, Debug, PartialEq, Eq)]

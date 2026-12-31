@@ -1,0 +1,29 @@
+[package]
+name = "ukeyrs-windows-tsf"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[target.'cfg(windows)'.dependencies]
+ukeyrs-config.workspace = true
+unikey-ffi = { path = "../unikey-ffi" }
+
+[build-dependencies]
+cc = "=1.14.0"
+
+[dev-dependencies]
+ukeyrs-config.workspace = true
+unikey-ffi = { path = "../unikey-ffi" }
+tempfile = "=3.27.0"
+
+[[example]]
+name = "probe"
+crate-type = ["bin"]
+
+[lints]
+workspace = true

@@ -46,6 +46,14 @@ impl PlatformHost for LinuxPlatformHost {
         run_command("xdg-open", &[url])
     }
 
+    fn open_installed_apps(&self) -> PlatformOutcome {
+        PlatformOutcome::Unavailable
+    }
+
+    fn open_notification_settings(&self) -> PlatformOutcome {
+        PlatformOutcome::Unavailable
+    }
+
     fn app_metadata(&self) -> AppMetadata {
         build_info::metadata()
     }

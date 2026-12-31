@@ -5,8 +5,8 @@
 #import <Carbon/Carbon.h>
 #include <string.h>
 
-static NSString *const UKeyRsInputSourceID = @"com.vocweb.ukeyrs";
-static NSString *const UKeyRsInputSourcePrefix = @"com.vocweb.ukeyrs.";
+static NSString *const UKeyRsInputSourceID = @"com.vocweb.inputmethod.ukeyrs";
+static NSString *const UKeyRsInputSourcePrefix = @"com.vocweb.inputmethod.ukeyrs.";
 
 static BOOL UKeyRsInputSourceIsActive(void) {
     TISInputSourceRef source = TISCopyCurrentKeyboardInputSource();
@@ -221,36 +221,20 @@ static NSImage *UKeyRsTemplateImage(NSString *name) {
     }
 }
 
-- (void)markClientUnverified:(id)client {
-    if (_lastClient != client) {
-        uint64_t nextToken = _clientToken + 1;
-        UkeyrsDecision ignored = {0};
-        if (_sessionId != 0) {
-            (void)ukeyrs_bridge_client_changed(_sessionId, _generation, nextToken, &ignored);
-        }
-        _clientToken = nextToken;
-        _lastClient = client;
-    }
-    _active = NO;
-}
-
 - (void)activateServer:(id)sender {
     [super activateServer:sender];
     if (_sessionId == 0 || sender == nil) {
+        _active = NO;
         return;
     }
     _clientToken += 1;
     _lastClient = sender;
-    _active = YES;
     UkeyrsClientState state = UKeyRsReadClientState(sender);
     UkeyrsDecision decision = {0};
-    if (ukeyrs_bridge_activate(_sessionId, _generation, _clientToken, &state, &decision) == UKEYRS_STATUS_OK) {
-        if ([self decisionMatchesSession:&decision]) {
-            // 有効化直後は新クライアントへ書き込みません。
-            // Ngay sau kích hoạt, không ghi vào client mới.
-            _active = YES;
-        }
-    }
+    int32_t status = ukeyrs_bridge_activate(_sessionId, _generation, _clientToken, &state, &decision);
+    // 有効化に失敗したクライアントへは書き込まないよう未検証のままにします。
+    // Giữ client chưa xác minh nếu kích hoạt thất bại để không ghi vào client mới.
+    _active = (status == UKEYRS_STATUS_OK && [self decisionMatchesSession:&decision]) ? YES : NO;
 }
 
 - (void)deactivateServer:(id)sender {
@@ -282,11 +266,8 @@ static NSImage *UKeyRsTemplateImage(NSString *name) {
     }
     id client = sender ?: _lastClient;
     if (client == nil || client != _lastClient) {
-        if (client != nil && _lastClient != nil && client != _lastClient && _active) {
-            [self markClientUnverified:client];
-        }
-        // 確定要求でも未検証クライアントへは書き込みません。
-        // Yêu cầu chốt cũng không ghi vào client chưa xác minh.
+        // 旧・未検証クライアントからの要求は現在の有効クライアントを上書きせず無視します。
+        // Yêu cầu từ client cũ hoặc chưa xác minh được bỏ qua, không thay client đang hoạt động.
         return;
     }
     if (!_active) {
@@ -315,11 +296,8 @@ static NSImage *UKeyRsTemplateImage(NSString *name) {
         return NO;
     }
     if (sender != _lastClient) {
-        if (_active && _lastClient != nil) {
-            [self markClientUnverified:sender];
-        }
-        // 未検証の新しいクライアントへは書き込まず、キーをアプリへ返します。
-        // Không ghi vào client mới chưa xác minh; trả phím cho ứng dụng.
+        // 旧・未検証クライアントのキーは現在の検証済みクライアントを壊さずアプリへ返します。
+        // Phím từ client cũ hoặc chưa xác minh được trả cho ứng dụng mà không phá client hiện tại.
         return NO;
     }
     if (!_active) {
@@ -370,25 +348,10 @@ static NSImage *UKeyRsTemplateImage(NSString *name) {
     }
     NSMenu *root = [[NSMenu alloc] initWithTitle:@"UKeyRs"];
     root.autoenablesItems = NO;
-    NSMutableArray *containers = [NSMutableArray arrayWithCapacity:snapshot.count];
     for (uint32_t index = 0; index < snapshot.count; index++) {
         const UkeyrsMenuEntry *entry = &snapshot.entries[index];
-        NSMenu *parentMenu = nil;
-        if (entry->parent_index == UINT32_MAX) {
-            parentMenu = root;
-        } else if (entry->parent_index < containers.count) {
-            id candidate = containers[entry->parent_index];
-            if ([candidate isKindOfClass:[NSMenu class]]) {
-                parentMenu = (NSMenu *)candidate;
-            }
-        }
-        if (parentMenu == nil) {
-            [containers addObject:[NSNull null]];
-            continue;
-        }
         if (entry->kind == UKEYRS_MENU_KIND_SEPARATOR) {
-            [parentMenu addItem:[NSMenuItem separatorItem]];
-            [containers addObject:[NSNull null]];
+            [root addItem:[NSMenuItem separatorItem]];
             continue;
         }
         NSUInteger labelLength = strnlen((const char *)entry->label, UKEYRS_MENU_LABEL_BYTES);
@@ -402,17 +365,20 @@ static NSImage *UKeyRsTemplateImage(NSString *name) {
         item.tag = (NSInteger)entry->action_id;
         item.enabled = entry->enabled != 0;
         item.state = entry->checked ? NSControlStateValueOn : NSControlStateValueOff;
-        if (entry->kind == UKEYRS_MENU_KIND_SECTION) {
+        // IMK はサブメニューの選択時に親のタグを返すため、各操作を最上位に置きます。
+        // IMK trả mã mục cha khi chọn mục con, nên đặt từng lệnh ở cấp gốc.
+        if (entry->kind == UKEYRS_MENU_KIND_SECTION || entry->kind == UKEYRS_MENU_KIND_SUBMENU) {
+            item.tag = 0;
             item.enabled = NO;
             NSDictionary *attributes = @{
                 NSFontAttributeName : [NSFont boldSystemFontOfSize:12.0],
                 NSForegroundColorAttributeName : [NSColor secondaryLabelColor]
             };
             item.attributedTitle = [[NSAttributedString alloc] initWithString:label attributes:attributes];
-            [parentMenu addItem:item];
-            [containers addObject:[NSNull null]];
+            [root addItem:item];
             continue;
         }
+        item.indentationLevel = entry->depth;
         item.action = @selector(ukeyrsMenuAction:);
         item.target = self;
         NSUInteger shortcutLength = strnlen((const char *)entry->shortcut, UKEYRS_MENU_SHORTCUT_BYTES);
@@ -438,17 +404,7 @@ static NSImage *UKeyRsTemplateImage(NSString *name) {
         } else if (entry->action_id == 2) {
             item.image = UKeyRsTemplateImage(@"UKeyRsE");
         }
-        if (entry->kind == UKEYRS_MENU_KIND_SUBMENU) {
-            NSMenu *submenu = [[NSMenu alloc] initWithTitle:label];
-            submenu.autoenablesItems = NO;
-            item.submenu = submenu;
-            item.action = NULL;
-            item.target = nil;
-            [containers addObject:submenu];
-        } else {
-            [containers addObject:[NSNull null]];
-        }
-        [parentMenu addItem:item];
+        [root addItem:item];
     }
     return root;
 }

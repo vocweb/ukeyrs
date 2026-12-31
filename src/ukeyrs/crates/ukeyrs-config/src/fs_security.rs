@@ -46,15 +46,12 @@ pub(crate) fn restrict_file(path: &Path) -> io::Result<()> {
 
 /// 設定ディレクトリを現在ユーザーのみアクセス可能にします。
 /// Hạn chế thư mục cấu hình chỉ người dùng hiện tại truy cập được.
+#[cfg(not(windows))]
 pub(crate) fn restrict_dir(path: &Path) -> io::Result<()> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt as _;
         fs::set_permissions(path, fs::Permissions::from_mode(0o700))
-    }
-    #[cfg(windows)]
-    {
-        restrict_windows_acl(path)
     }
     #[cfg(not(any(unix, windows)))]
     {
@@ -237,19 +234,69 @@ fn wide(path: &Path) -> Vec<u16> {
 }
 
 #[cfg(windows)]
-fn restrict_windows_acl(path: &Path) -> io::Result<()> {
-    use windows_sys::Win32::Foundation::LocalFree;
-    use windows_sys::Win32::Security::Authorization::{
-        ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1, SE_FILE_OBJECT,
-        SetNamedSecurityInfoW,
-    };
+fn process_user_sid() -> io::Result<&'static str> {
+    use std::ffi::CStr;
+    use std::sync::OnceLock;
+    use windows_sys::Win32::Foundation::{HANDLE, LocalFree};
+    use windows_sys::Win32::Security::Authorization::ConvertSidToStringSidA;
     use windows_sys::Win32::Security::{
-        ACL, DACL_SECURITY_INFORMATION, GetSecurityDescriptorDacl, PSECURITY_DESCRIPTOR,
+        GetTokenInformation, SECURITY_MAX_SID_SIZE, TOKEN_USER, TokenUser,
     };
 
-    // SDDL: DACL を保護し、オブジェクト所有者（作成した現在ユーザー）だけに全権を付与します。
-    // SDDL: Bảo vệ DACL và chỉ cấp toàn quyền cho chủ sở hữu đối tượng (người dùng hiện tại).
-    let sddl: Vec<u16> = "D:P(A;;FA;;;OW)"
+    static SID: OnceLock<String> = OnceLock::new();
+    if let Some(sid) = SID.get() {
+        return Ok(sid);
+    }
+
+    // 昇格すると所有者が Administrators になり得るため、プロセスのユーザー SID を使う。
+    // Dùng SID của tài khoản chạy tiến trình vì khi nâng quyền, chủ sở hữu có thể là Administrators.
+    #[repr(C)]
+    struct UserBuffer {
+        user: TOKEN_USER,
+        sid: [u8; SECURITY_MAX_SID_SIZE as usize],
+    }
+    let mut buffer = std::mem::MaybeUninit::<UserBuffer>::uninit();
+    let mut length = 0;
+    // GetCurrentProcessToken() は SDK のマクロで、閉じる必要のない疑似ハンドルを返す。
+    // Macro GetCurrentProcessToken() của SDK trả về handle giả không cần đóng.
+    const PROCESS_TOKEN: HANDLE = -4isize as HANDLE;
+    let ok = unsafe {
+        GetTokenInformation(
+            PROCESS_TOKEN,
+            TokenUser,
+            buffer.as_mut_ptr().cast(),
+            size_of::<UserBuffer>() as u32,
+            &mut length,
+        )
+    };
+    if ok == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    // SID はバッファ内を指すため、変換が終わるまでバッファを移動しない。
+    // SID trỏ vào bộ đệm nên không di chuyển bộ đệm cho đến khi chuyển đổi xong.
+    let mut text = std::ptr::null_mut();
+    if unsafe { ConvertSidToStringSidA((*buffer.as_ptr()).user.User.Sid, &mut text) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    let sid = unsafe { CStr::from_ptr(text.cast()) }
+        .to_str()
+        .map(str::to_owned);
+    unsafe { LocalFree(text.cast()) };
+    let sid = sid.map_err(io::Error::other)?;
+    Ok(SID.get_or_init(|| sid))
+}
+
+#[cfg(windows)]
+fn windows_descriptor(
+    inheritance: &str,
+) -> io::Result<windows_sys::Win32::Security::PSECURITY_DESCRIPTOR> {
+    use windows_sys::Win32::Security::Authorization::{
+        ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1,
+    };
+    use windows_sys::Win32::Security::PSECURITY_DESCRIPTOR;
+
+    let sid = process_user_sid()?;
+    let sddl: Vec<u16> = format!("D:P(A;{inheritance};FA;;;{sid})")
         .encode_utf16()
         .chain(std::iter::once(0))
         .collect();
@@ -267,6 +314,18 @@ fn restrict_windows_acl(path: &Path) -> io::Result<()> {
     if ok == 0 {
         return Err(io::Error::last_os_error());
     }
+    Ok(descriptor)
+}
+
+#[cfg(windows)]
+fn restrict_windows_acl(path: &Path) -> io::Result<()> {
+    use windows_sys::Win32::Foundation::LocalFree;
+    use windows_sys::Win32::Security::Authorization::{SE_FILE_OBJECT, SetNamedSecurityInfoW};
+    use windows_sys::Win32::Security::{
+        ACL, DACL_SECURITY_INFORMATION, GetSecurityDescriptorDacl,
+        PROTECTED_DACL_SECURITY_INFORMATION,
+    };
+    let descriptor = windows_descriptor("")?;
     let mut present = 0;
     let mut dacl: *mut ACL = std::ptr::null_mut();
     let mut defaulted = 0;
@@ -287,7 +346,7 @@ fn restrict_windows_acl(path: &Path) -> io::Result<()> {
         SetNamedSecurityInfoW(
             wide_path.as_ptr(),
             SE_FILE_OBJECT,
-            DACL_SECURITY_INFORMATION,
+            DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION,
             std::ptr::null_mut(),
             std::ptr::null_mut(),
             dacl,
@@ -306,7 +365,71 @@ fn restrict_windows_acl(path: &Path) -> io::Result<()> {
 
 /// 設定ディレクトリを作成し、所有権限を制限します。
 /// Tạo thư mục cấu hình và giới hạn quyền sở hữu.
+#[cfg(not(windows))]
 pub(crate) fn ensure_private_dir(path: &Path) -> io::Result<()> {
     fs::create_dir_all(path)?;
     restrict_dir(path)
+}
+
+#[cfg(windows)]
+pub(crate) fn ensure_private_dir(path: &Path) -> io::Result<()> {
+    use std::os::windows::fs::MetadataExt;
+    use std::path::Component;
+    use windows_sys::Win32::Foundation::LocalFree;
+    use windows_sys::Win32::Security::SECURITY_ATTRIBUTES;
+    use windows_sys::Win32::Storage::FileSystem::{CreateDirectoryW, FILE_ATTRIBUTE_REPARSE_POINT};
+
+    let invalid = || {
+        io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "unsafe configuration directory",
+        )
+    };
+    if !path.is_absolute() || path.components().any(|c| c == Component::ParentDir) {
+        return Err(invalid());
+    }
+    let parent = path.parent().ok_or_else(invalid)?;
+    fs::create_dir_all(parent)?;
+    // 既存の共有フォルダーや子孫の ACL を変更しないよう、作成時だけ権限を渡す。
+    // Chỉ truyền quyền lúc tạo để không đổi ACL của thư mục dùng chung và các tệp con có sẵn.
+    let name = wide(path);
+    let descriptor = windows_descriptor("OICI")?;
+    let attributes = SECURITY_ATTRIBUTES {
+        nLength: std::mem::size_of::<SECURITY_ATTRIBUTES>() as u32,
+        lpSecurityDescriptor: descriptor,
+        bInheritHandle: 0,
+    };
+    let created = unsafe { CreateDirectoryW(name.as_ptr(), &attributes) };
+    let error = io::Error::last_os_error();
+    unsafe { LocalFree(descriptor) };
+    if created != 0 {
+        return Ok(());
+    }
+    if error.kind() != io::ErrorKind::AlreadyExists {
+        return Err(error);
+    }
+    let metadata = path.symlink_metadata()?;
+    if !metadata.is_dir() || metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+        return Err(invalid());
+    }
+    for entry in fs::read_dir(path)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        let name = name.to_str().ok_or_else(invalid)?;
+        if !entry.file_type()?.is_file()
+            || !(matches!(
+                name,
+                "config.json"
+                    | "config.lock"
+                    | "config.json.corrupt"
+                    | crate::single_instance::INSTANCE_LOCK_FILE
+                    | crate::single_instance::ACTIVATE_SIGNAL_FILE
+            ) || name.starts_with("config.json.corrupt.")
+                || name.starts_with(".config.json.tmp.")
+                || name.starts_with(".activate.tmp."))
+        {
+            return Err(invalid());
+        }
+    }
+    Ok(())
 }

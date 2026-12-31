@@ -29,8 +29,8 @@ static void PrintBoolProperty(TISInputSourceRef source, CFStringRef key, const c
 
 int main(int argc, char **argv) {
     @autoreleasepool {
-        NSString *bundleID = @"com.vocweb.ukeyrs";
-        NSString *modeID = @"com.vocweb.ukeyrs.vietnamese";
+        NSString *bundleID = @"com.vocweb.inputmethod.ukeyrs";
+        NSString *modeID = @"com.vocweb.inputmethod.ukeyrs.vietnamese";
         NSString *bundlePath = argc > 1 ? [NSString stringWithUTF8String:argv[1]]
                                         : [@"~/Library/Input Methods/UKeyRs.app" stringByExpandingTildeInPath];
         BOOL bundleExists = [[NSFileManager defaultManager] fileExistsAtPath:bundlePath];

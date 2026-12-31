@@ -8,6 +8,11 @@ use ukeyrs_platform::{AppMetadata, PlatformHost, PlatformOutcome, ShortcutCheck,
 
 use super::build_info;
 use super::{run_command, validate_config_path, validate_https_url};
+use ukeyrs_platform::ShortcutConflict;
+
+unsafe extern "C" {
+    fn ukeyrs_active_profile() -> i32;
+}
 
 /// Windows 向け `PlatformHost` 実装です。
 /// Cài đặt `PlatformHost` cho Windows.
@@ -15,13 +20,21 @@ pub struct WindowsPlatformHost;
 
 impl PlatformHost for WindowsPlatformHost {
     fn source_status(&self) -> SourceStatus {
-        // TSF ブリッジは M3 で作るため、まだ確認済み状態はありません。
-        // Cầu nối TSF được làm ở M3 nên chưa có trạng thái đã xác minh.
-        SourceStatus::Unavailable
+        // 言語だけでは、同じ言語の別のキーボードと区別できない。
+        // Chỉ dựa vào ngôn ngữ sẽ không phân biệt được bàn phím khác cùng ngôn ngữ.
+        match unsafe { ukeyrs_active_profile() } {
+            1 => SourceStatus::Active,
+            0 => SourceStatus::Inactive,
+            _ => SourceStatus::Unverified,
+        }
     }
 
-    fn check_shortcut(&self, _combo: &KeyCombo) -> ShortcutCheck {
-        ShortcutCheck::Unverified
+    fn check_shortcut(&self, combo: &KeyCombo) -> ShortcutCheck {
+        if combo.reserved_on_windows() {
+            ShortcutCheck::Conflict(ShortcutConflict::OsReserved)
+        } else {
+            ShortcutCheck::Available
+        }
     }
 
     fn open_keyboard_settings(&self) -> PlatformOutcome {
@@ -46,7 +59,30 @@ impl PlatformHost for WindowsPlatformHost {
         run_command("cmd", &["/C", "start", "", url])
     }
 
+    fn open_installed_apps(&self) -> PlatformOutcome {
+        run_command("cmd", &["/C", "start", "", "ms-settings:appsfeatures"])
+    }
+
+    fn open_notification_settings(&self) -> PlatformOutcome {
+        run_command("cmd", &["/C", "start", "", "ms-settings:notifications"])
+    }
+
     fn app_metadata(&self) -> AppMetadata {
         build_info::metadata()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn system_switching_and_paste_are_not_mode_shortcuts() {
+        for chord in ["meta+space", "ctrl+v", "alt+f4", "alt+tab"] {
+            let combo = KeyCombo::parse(chord).unwrap();
+            assert!(!WindowsPlatformHost.check_shortcut(&combo).is_available());
+        }
+        let combo = KeyCombo::parse("ctrl+alt+v").unwrap();
+        assert!(WindowsPlatformHost.check_shortcut(&combo).is_available());
     }
 }

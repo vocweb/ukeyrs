@@ -20,6 +20,23 @@ fn assert_marked(decision: &Decision, expected: &str) {
 }
 
 #[test]
+fn telex_w_commits_only_the_visible_marked_text() {
+    let (_dir, mut engine, _paths) = open_engine(false);
+    let handle = active_session(&mut engine, 1);
+    for (keys, expected) in [("vuawf", "vừa"), ("chuaw", "chưa"), ("ww", "w")] {
+        let (state, decision) = type_with_marked(&mut engine, handle, 1, keys, 4);
+        assert_marked(&decision, expected);
+        let commit = engine
+            .handle_key(handle, 1, &char_event(" "), state, true)
+            .expect("separator");
+        assert_eq!(commit.action, DecisionAction::InsertText);
+        assert_eq!(commit.text(), expected);
+        assert_eq!(commit.replacement, state.marked);
+        assert!(!commit.consume);
+    }
+}
+
+#[test]
 fn compose_commit_and_cancel_follow_utf16_marked_range() {
     let (_dir, mut engine, _paths) = open_engine(false);
     let handle = active_session(&mut engine, 1);

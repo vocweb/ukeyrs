@@ -88,6 +88,7 @@ fn config_roundtrips_and_serializes_only_published_keys() {
         "charset",
         "shortcut",
         "macros",
+        "custom_method",
         "onboarding_completed",
     ]
     .into_iter()

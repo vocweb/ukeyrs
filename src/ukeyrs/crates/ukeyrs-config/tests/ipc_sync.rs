@@ -29,6 +29,35 @@ fn changed_config(revision: u64) -> AppConfig {
     }
 }
 
+#[cfg(windows)]
+#[test]
+fn shutdown_does_not_wait_for_an_incomplete_pipe_frame() {
+    use std::io::Write;
+
+    let dir = tempfile::tempdir().unwrap();
+    let endpoint = endpoint_for(dir.path());
+    let channel = Arc::new(ConfigChannel::new(AppConfig::default()));
+    let server = ConfigIpcServer::start(endpoint.clone(), channel).unwrap();
+    let mut client = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(endpoint.as_str())
+        .unwrap();
+    client.write_all(&[0, 0]).unwrap();
+    // サーバーがヘッダーの前半を読み終えるまで待つ。
+    // Chờ máy chủ đọc nửa đầu tiêu đề trước khi yêu cầu dừng.
+    client.sync_all().unwrap();
+    let (tx, rx) = std::sync::mpsc::channel();
+    let worker = thread::spawn(move || {
+        server.shutdown();
+        let _ = tx.send(());
+    });
+    let result = rx.recv_timeout(Duration::from_secs(2));
+    drop(client);
+    worker.join().unwrap();
+    result.expect("shutdown blocked on partial frame");
+}
+
 #[test]
 fn notify_receives_ack_after_applying_newer_revision() {
     let dir = tempfile::tempdir().unwrap();

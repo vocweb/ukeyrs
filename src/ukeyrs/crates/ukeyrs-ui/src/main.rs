@@ -1,16 +1,28 @@
 //! Điểm vào của ứng dụng desktop UKeyRs (GPUI Kit).
 //! UKeyRs デスクトップアプリ（GPUI Kit）のエントリポイント。
 
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
+#[cfg(windows)]
+mod tray;
+
 extern crate gpui_kit as gpui;
 
 use gpui_kit::App;
 use ukeyrs_config::{ConfigPaths, SingleInstance};
 
 use ukeyrs_ui::app::{self, AppState, AppStateInit};
-use ukeyrs_ui::assets::AppAssets;
-use ukeyrs_ui::{i18n, platform, theme, windows};
+use ukeyrs_ui::{platform, windows};
 
 fn main() {
+    #[cfg(feature = "driver")]
+    if ukeyrs_ui::driver_requested() {
+        gpui_kit::application()
+            .with_assets(ukeyrs_ui::assets::ReferenceAssets)
+            .run(|cx: &mut App| ukeyrs_ui::run_driver(cx));
+        return;
+    }
+
     let paths = match ConfigPaths::resolve() {
         Ok(paths) => paths,
         Err(_) => {
@@ -36,9 +48,8 @@ fn main() {
     };
 
     gpui_kit::application()
-        .with_assets(AppAssets)
+        .with_assets(ukeyrs_ui::assets::ReferenceAssets)
         .run(move |cx: &mut App| {
-            i18n::init(cx);
             gpui_kit::init(cx);
             let platform = platform::system_host(&paths);
             let init = AppStateInit {
@@ -52,16 +63,14 @@ fn main() {
                 cx.quit();
                 return;
             }
-            theme::install(cx);
-            windows::watch_instance_activation(cx);
-            #[cfg(feature = "driver")]
-            if ukeyrs_ui::capture::apply_driver_fixture(cx) {
-                return;
-            }
+            ukeyrs_ui::bridge::install(cx);
+            ukeyrs_ui::bridge::watch_activation(cx);
+            #[cfg(windows)]
+            tray::install(cx);
             if let Some(target) = startup_target {
-                windows::open_startup_target(cx, target);
+                ukeyrs_ui::bridge::open_startup_target(cx, target);
             } else {
-                app::open_initial_window(cx);
+                ukeyrs_ui::bridge::open_initial(cx);
             }
         });
 }
