@@ -244,4 +244,4 @@ jobs:
         run: cargo test -p ukeyrs-macos-ime --locked
 
       - name: Build and verify trial IMK bundle
-        run: bash tools/package/macos/build_trial_app.sh --no-install
+        run: bash tools/package/macos/build_trial_app.sh --no-install --output-dir "$RUNNER_TEMP/ukeyrs-macos"
