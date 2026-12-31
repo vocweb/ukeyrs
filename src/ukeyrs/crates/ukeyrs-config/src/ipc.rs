@@ -385,9 +385,27 @@ impl ConfigIpcServer {
 
             // 接続待ちは接続で起こし、接続後の読み書きは同期 I/O のキャンセルで解除する。
             // Đánh thức trạng thái chờ kết nối và hủy I/O đồng bộ để giải phóng đọc ghi đã kết nối.
+            let mut first_cancel = true;
             while !worker.is_finished() {
+                if first_cancel {
+                    eprintln!("ukeyrs-sync-trace: waking pipe");
+                }
                 windows_ipc::wake_server(&self.endpoint);
-                unsafe { CancelSynchronousIo(worker.as_raw_handle()) };
+                if first_cancel {
+                    eprintln!("ukeyrs-sync-trace: pipe wake returned");
+                }
+                let canceled = unsafe { CancelSynchronousIo(worker.as_raw_handle()) };
+                if first_cancel {
+                    if canceled == 0 {
+                        eprintln!(
+                            "ukeyrs-sync-trace: cancel failed: {}",
+                            std::io::Error::last_os_error()
+                        );
+                    } else {
+                        eprintln!("ukeyrs-sync-trace: cancel requested");
+                    }
+                    first_cancel = false;
+                }
                 std::thread::sleep(Duration::from_millis(10));
             }
         }
