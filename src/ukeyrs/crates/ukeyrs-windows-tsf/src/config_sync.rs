@@ -190,7 +190,9 @@ impl Bridge {
                         Change::Focus(active) => {
                             focused = active;
                             if !active {
+                                eprintln!("ukeyrs-sync-trace: focus loss stopping server");
                                 server = None;
+                                eprintln!("ukeyrs-sync-trace: focus loss server stopped");
                             } else if let Ok(loaded) = store.load() {
                                 let _ = updates.apply(&loaded.config);
                             }
@@ -219,6 +221,7 @@ impl Bridge {
                         }
                     }
                 }
+                eprintln!("ukeyrs-sync-trace: bridge worker loop ended");
             })
             .ok()?;
         Some(Self {
@@ -266,9 +269,12 @@ impl Bridge {
 }
 impl Drop for Bridge {
     fn drop(&mut self) {
+        eprintln!("ukeyrs-sync-trace: bridge dropping sender");
         self.sender.take();
         if let Some(worker) = self.worker.take() {
+            eprintln!("ukeyrs-sync-trace: bridge waiting for worker");
             let _ = worker.join();
+            eprintln!("ukeyrs-sync-trace: bridge worker joined");
         }
     }
 }

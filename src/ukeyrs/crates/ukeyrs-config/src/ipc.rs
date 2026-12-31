@@ -376,6 +376,7 @@ impl ConfigIpcServer {
     }
 
     fn stop_threads(&mut self) {
+        eprintln!("ukeyrs-sync-trace: IPC stop begin");
         self.stop.store(true, Ordering::SeqCst);
         #[cfg(windows)]
         if let Some(worker) = self.join.as_ref() {
@@ -393,6 +394,7 @@ impl ConfigIpcServer {
         if let Some(join) = self.join.take() {
             let _ = join.join();
         }
+        eprintln!("ukeyrs-sync-trace: IPC stop joined");
         #[cfg(unix)]
         if let Some(path) = self.socket_path.take() {
             let _ = std::fs::remove_file(path);
@@ -751,6 +753,7 @@ mod windows_ipc {
             };
             // 安全性: 同期モードの名前付きパイプで接続を待ちます。
             // An toàn: Chờ kết nối trên named pipe ở chế độ đồng bộ.
+            eprintln!("ukeyrs-sync-trace: pipe waiting for connection");
             let connected = unsafe { ConnectNamedPipe(pipe, std::ptr::null_mut()) };
             let error = if connected == 0 {
                 // 安全性: GetLastError は追加ポインタを取りません。
@@ -759,6 +762,7 @@ mod windows_ipc {
             } else {
                 0
             };
+            eprintln!("ukeyrs-sync-trace: pipe connection finished");
             if stop.load(std::sync::atomic::Ordering::SeqCst) {
                 close_handle(pipe);
                 break;
@@ -768,6 +772,7 @@ mod windows_ipc {
                 continue;
             }
             let request = read_request(pipe);
+            eprintln!("ukeyrs-sync-trace: pipe request finished");
             // フォーカス移動で読み取りが中断された場合、拒否応答の送信待ちで停止しない。
             // Khi đổi focus hủy lần đọc, không chờ phía gửi khung dở đọc phản hồi từ chối.
             if stop.load(std::sync::atomic::Ordering::SeqCst) {
@@ -781,12 +786,14 @@ mod windows_ipc {
             if let Ok(frame) = encode_frame(&response)
                 && write_all_handle(pipe, &frame).is_ok()
             {
+                eprintln!("ukeyrs-sync-trace: pipe draining response");
                 // クライアントは応答を読み終えると閉じるため、キャンセル可能な読み取りで待つ。
                 // Client đóng sau khi đọc hết phản hồi; chờ bằng thao tác đọc có thể hủy.
                 // 未読応答の FlushFileBuffers ではキャンセルが保証されない。
                 // Không bảo đảm hủy được FlushFileBuffers khi phản hồi chưa được đọc.
                 let mut remaining = [0_u8; 1];
                 let _ = read_exact_handle(pipe, &mut remaining);
+                eprintln!("ukeyrs-sync-trace: pipe drain finished");
             }
             // 安全性: 有効なハンドルを切断して閉じ、次のインスタンスを作る。
             // An toàn: Ngắt và đóng handle hợp lệ rồi tạo instance tiếp theo.
@@ -794,6 +801,7 @@ mod windows_ipc {
                 DisconnectNamedPipe(pipe);
                 CloseHandle(pipe);
             }
+            eprintln!("ukeyrs-sync-trace: pipe closed");
         }
         if let Some(handle) = pending_first {
             close_handle(handle as HANDLE);
