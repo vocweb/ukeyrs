@@ -58,6 +58,67 @@ fn shutdown_does_not_wait_for_an_incomplete_pipe_frame() {
     result.expect("shutdown blocked on partial frame");
 }
 
+#[cfg(windows)]
+#[test]
+fn shutdown_does_not_wait_for_an_unread_pipe_response() {
+    use std::io::Write;
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::System::Pipes::PeekNamedPipe;
+
+    let dir = tempfile::tempdir().unwrap();
+    let endpoint = endpoint_for(dir.path());
+    let channel = Arc::new(ConfigChannel::new(AppConfig::default()));
+    let server = ConfigIpcServer::start(endpoint.clone(), channel.clone()).unwrap();
+    let mut client = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(endpoint.as_str())
+        .unwrap();
+    let payload = serde_json::to_vec(&serde_json::json!({
+        "type": "apply",
+        "config": changed_config(1),
+    }))
+    .unwrap();
+    client
+        .write_all(&(payload.len() as u32).to_be_bytes())
+        .unwrap();
+    client.write_all(&payload).unwrap();
+    let deadline = Instant::now() + Duration::from_secs(2);
+    loop {
+        let mut available = 0;
+        // 未読応答が存在するまで待ち、flush が待機する状態を確実に通す。
+        // Chờ có phản hồi chưa đọc để chắc chắn kiểm tra trạng thái flush phải chờ.
+        // 安全性: 開いたクライアントとローカルの出力変数だけを渡し、データは読まない。
+        // An toàn: Chỉ truyền client đang mở và biến đầu ra cục bộ, không đọc dữ liệu.
+        let ok = unsafe {
+            PeekNamedPipe(
+                client.as_raw_handle(),
+                std::ptr::null_mut(),
+                0,
+                std::ptr::null_mut(),
+                &mut available,
+                std::ptr::null_mut(),
+            )
+        };
+        assert_ne!(ok, 0, "{}", std::io::Error::last_os_error());
+        if available != 0 {
+            break;
+        }
+        assert!(Instant::now() < deadline, "server did not queue a response");
+        thread::sleep(Duration::from_millis(1));
+    }
+    assert_eq!(channel.revision(), 1);
+    let (tx, rx) = std::sync::mpsc::channel();
+    let worker = thread::spawn(move || {
+        server.shutdown();
+        let _ = tx.send(());
+    });
+    let result = rx.recv_timeout(Duration::from_secs(2));
+    drop(client);
+    worker.join().unwrap();
+    result.expect("shutdown blocked on unread response");
+}
+
 #[test]
 fn notify_receives_ack_after_applying_newer_revision() {
     let dir = tempfile::tempdir().unwrap();

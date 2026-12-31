@@ -326,34 +326,57 @@ mod tests {
 
     #[test]
     fn acknowledged_revision_and_shortcut_reach_next_key() {
-        let dir = tempfile::tempdir().unwrap();
-        let paths = ConfigPaths::from_dir(dir.path());
-        let bridge = Bridge::open(paths.clone()).unwrap();
-        bridge.focus(true);
-        let mut config = AppConfig::default();
-        config.revision += 1;
-        config.typing_method = TypingMethod::Vni;
-        config.shortcut.combo = KeyCombo::parse("ctrl+shift+f12").unwrap();
-        let endpoint = paths.ipc_endpoint();
-        let end = std::time::Instant::now() + Duration::from_secs(3);
-        loop {
-            match ConfigIpcClient::notify(&endpoint, &config, Duration::from_millis(200)) {
-                Ok(ack) => {
-                    assert_eq!(ack, config.revision);
-                    break;
+        // Windows の ACK と終了の競合を繰り返し、停止した段階を有限時間で特定する。
+        // Lặp lại tranh chấp ACK và đóng phiên trên Windows, xác định bước bị kẹt trong thời gian hữu hạn.
+        let repetitions = if cfg!(windows) { 32 } else { 1 };
+        for _ in 0..repetitions {
+            let (progress, completed) = mpsc::channel();
+            let worker = thread::spawn(move || {
+                let dir = tempfile::tempdir().unwrap();
+                let paths = ConfigPaths::from_dir(dir.path());
+                let bridge = Bridge::open(paths.clone()).unwrap();
+                progress.send("opened").unwrap();
+                bridge.focus(true);
+                let mut config = AppConfig::default();
+                config.revision += 1;
+                config.typing_method = TypingMethod::Vni;
+                config.shortcut.combo = KeyCombo::parse("ctrl+shift+f12").unwrap();
+                let endpoint = paths.ipc_endpoint();
+                let end = std::time::Instant::now() + Duration::from_secs(3);
+                loop {
+                    match ConfigIpcClient::notify(&endpoint, &config, Duration::from_millis(200)) {
+                        Ok(ack) => {
+                            assert_eq!(ack, config.revision);
+                            break;
+                        }
+                        Err(e) => {
+                            assert!(std::time::Instant::now() < end, "{e}");
+                            thread::sleep(Duration::from_millis(10));
+                        }
+                    }
                 }
-                Err(e) => {
-                    assert!(std::time::Instant::now() < end, "{e}");
-                    thread::sleep(Duration::from_millis(10));
-                }
+                let expected = (UnikeyConfig::try_from(&config).unwrap(), 6, 123);
+                assert_eq!(bridge.snapshot(), Some(expected));
+                progress.send("acknowledged").unwrap();
+                config.shortcut.enabled = false;
+                assert!(
+                    ConfigIpcClient::notify(&endpoint, &config, Duration::from_secs(1)).is_err()
+                );
+                assert_eq!(bridge.snapshot(), Some(expected));
+                progress.send("stale rejected").unwrap();
+                bridge.focus(false);
+                drop(bridge);
+                progress.send("bridge closed").unwrap();
+            });
+            for stage in ["opened", "acknowledged", "stale rejected", "bridge closed"] {
+                assert_eq!(
+                    completed.recv_timeout(Duration::from_secs(30)),
+                    Ok(stage),
+                    "configuration synchronization stalled before {stage}",
+                );
             }
+            worker.join().unwrap();
         }
-        let expected = (UnikeyConfig::try_from(&config).unwrap(), 6, 123);
-        assert_eq!(bridge.snapshot(), Some(expected));
-        config.shortcut.enabled = false;
-        assert!(ConfigIpcClient::notify(&endpoint, &config, Duration::from_secs(1)).is_err());
-        assert_eq!(bridge.snapshot(), Some(expected));
-        bridge.focus(false);
     }
     #[test]
     fn toggle_reaches_next_key_and_persists_before_unload() {
