@@ -122,13 +122,13 @@ fuzz_target!(|data: &[u8]| {
     let mut config = FfiConfig {
         struct_size: core::mem::size_of::<FfiConfig>() as u32,
         schema_version: 1,
-        method: 1 + u32::from(byte_at(data, 0) % 2),
+        method: 1 + u32::from(byte_at(data, 0) % 5),
         modern_style: u32::from(byte_at(data, 1) % 2),
         free_marking: u32::from(byte_at(data, 2) % 2),
         spell_check: u32::from(byte_at(data, 3) % 2),
         auto_restore: u32::from(byte_at(data, 4) % 2),
         viet_key: u32::from(byte_at(data, 5) % 2),
-        charset: 1,
+        charset: 1 + u32::from((byte_at(data, 0) / 5) % 5),
         revision: 1,
     };
     if byte_at(data, 6) & 1 == 1 {

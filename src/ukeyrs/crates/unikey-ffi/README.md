@@ -65,9 +65,16 @@ Handles are opaque `(generation, slot_index)` ids. The registry stores sessions 
 - Invalid schema/size/domain returns an error and leaves config and revision unchanged.
 - `unikey_config_validate` and `unikey_config_snapshot` provide the shared validated layout for C++/Objective-C/COM bridges. File loading and watch/generation wiring belong to the UI phase 1 crate once it exists; this header defines the shared struct/snapshot contract.
 
+## Extended methods, charsets and macros
+
+- `method` also accepts Simple Telex, VIQR and Custom; `charset` also accepts NFD, TCVN3, VNI Windows and VIQR. Output stays UTF-8 and can be up to `UNIKEY_MAX_OUTPUT_BYTES` bytes. Pass every printable character to `unikey_session_process_char`: with VIQR and Custom, punctuation can be a mark key.
+- `unikey_session_set_custom_keys(handle, keys, len)` takes ten newline-separated fields in the order acute, grave, hook, tilde, dot, circumflex, horn, breve, stroke, clear. A field holds space-separated tokens: one key (`w`) or a base letter followed by a key (`aa`). Until it is called, `UNIKEY_METHOD_CUSTOM` assigns no mark key.
+- `unikey_session_set_macros(handle, items, count)` copies the table; `count == 0` erases it. Macros expand on separators, Enter and Tab.
+- Invalid keys or macros return an error and keep the previous data. The bridge must commit the text returned with the finalize flag, because a macro or auto-restore can change it at the end of a word.
+
 ## Events and keys
 
-`unikey_session_process_char` accepts a Unicode scalar (`uint32_t`); invalid scalar values return `UNIKEY_STATUS_INVALID_UNICODE`. `unikey_session_process_backspace` handles Backspace. `unikey_session_process_event` takes `UnikeyEvent` and follows the priority order in `docs/project/business/core.md#events`:
+`unikey_session_process_char` accepts a Unicode scalar (`uint32_t`); invalid scalar values return `UNIKEY_STATUS_INVALID_UNICODE`. `unikey_session_process_backspace` handles Backspace. `unikey_session_process_event` takes `UnikeyEvent` and follows this priority order:
 
 1. Sensitive field protection clears state and blocks all input until released.
 2. Ownership loss clears state and rejects late work until acquired/reset.

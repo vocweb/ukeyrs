@@ -44,7 +44,7 @@ fn config_abi_validation_rejects_unknown_values() {
         Err(ConfigError::UnsupportedMethod)
     );
     assert_eq!(
-        TypingConfig::from_abi(1, true, true, true, false, true, 2),
+        TypingConfig::from_abi(1, true, true, true, false, true, 6),
         Err(ConfigError::UnsupportedCharset)
     );
     let ok = TypingConfig::from_abi(2, false, true, false, true, false, 1).expect("valid abi");

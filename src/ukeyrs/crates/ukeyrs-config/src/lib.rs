@@ -1,7 +1,9 @@
 //! UKeyRs のバージョン付き設定ストレージ、検証、監視、IPC 契約です。
 //! Kho cấu hình có phiên bản, xác thực, theo dõi và hợp đồng IPC của UKeyRs.
 
+mod dir_watch;
 mod fs_security;
+mod install_request;
 pub mod ipc;
 pub mod paths;
 pub mod schema;
@@ -12,9 +14,10 @@ pub mod watch;
 /// Cấu hình nhập cho tiến trình cô lập trên Windows.
 pub mod windows_input;
 
+pub use install_request::{INSTALL_REQUEST_FILE, take_install_request};
 pub use ipc::{
-    ConfigChannel, ConfigIpcClient, ConfigIpcServer, IpcEndpoint, IpcError, MAX_MESSAGE_BYTES,
-    RejectCode,
+    ConfigChannel, ConfigIpcClient, ConfigIpcServer, ConfigVersion, IpcEndpoint, IpcError,
+    MAX_MESSAGE_BYTES, RejectCode,
 };
 pub use paths::{ConfigPaths, PathError};
 pub use schema::{

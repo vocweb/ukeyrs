@@ -26,8 +26,8 @@ pub enum ConfigError {
 /// Các tùy chọn gõ bất biến do một phiên sở hữu. Giá trị mặc định khớp cấu hình tham chiếu M0 đã ghim: Telex, đặt thanh kiểu mới, gõ dấu linh hoạt, bật kiểm chính tả, tắt tự khôi phục, bật chế độ Việt, đầu ra UTF-8 NFC.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TypingConfig {
-    /// Telex または VNI。
-    /// Telex hoặc VNI.
+    /// 入力方式です。
+    /// Kiểu gõ.
     pub method: TypingMethod,
     /// 開音節の声調を新式（`oà`, `uý`）にするか旧式（`òa`, `úy`）にするか。
     /// Cách đặt thanh kiểu mới (`oà`, `uý`) hoặc kiểu cũ (`òa`, `úy`).
@@ -38,8 +38,8 @@ pub struct TypingConfig {
     /// 修飾キーを適用する前にベトナム語音節構造を検証します。
     /// Kiểm tra cấu trúc âm tiết tiếng Việt trước khi áp dụng phím dấu.
     pub spell_check: bool,
-    /// 単語終了時に元の英語入力を復元します。M1 ではフラグを保持し、完全な復元動作は M4 で実装します。
-    /// Khôi phục chữ tiếng Anh gốc khi hết từ. M1 chỉ lưu cờ; hành vi đầy đủ thuộc M4.
+    /// 単語終了時、有効なベトナム語音節でなければ元のキーへ戻します。
+    /// Khi hết từ, trả lại phím gốc nếu từ không phải âm tiết tiếng Việt hợp lệ.
     pub auto_restore: bool,
     /// ベトナム語入力モード。無効時はキーをそのまま通します。
     /// Chế độ soạn tiếng Việt; tắt nghĩa là chuyển phím nguyên trạng.
@@ -67,11 +67,9 @@ impl TypingConfig {
     /// 設定に含まれる列挙相当の値をすべて検証します。
     /// Kiểm tra mọi giá trị dạng liệt kê trong cấu hình.
     pub const fn validate(&self) -> Result<(), ConfigError> {
-        // 列挙型が有効な値のみを保証しますが、将来の M4 入力方式とABI 検証呼び出し元のためにこの関数を残します。
-        // Các enum đã bảo đảm biến hợp lệ; phương thức vẫn giữ cho kiểu M4 sau này và ABI.
-        match self.charset {
-            Charset::Utf8Nfc => Ok(()),
-        }
+        // 列挙型が有効な値のみを保証しますが、ABI 検証の呼び出し元のためにこの関数を残します。
+        // Các enum đã bảo đảm biến hợp lệ; phương thức vẫn giữ cho nơi gọi kiểm tra ABI.
+        Ok(())
     }
 
     /// ABI 整数フィールドから設定を構築して検証します。

@@ -115,6 +115,9 @@ pub enum HostEvent {
     /// 貼り付けが発生し、貼り付け内容をキー解析へ通してはいけません。
     /// Thao tác dán xảy ra; nội dung dán không bao giờ đi qua phân tích phím gõ.
     Paste,
+    /// 入力中の単語を元のキーへ戻し、入力を継続します。
+    /// Trả từ đang soạn về phím gốc và tiếp tục soạn.
+    RestoreKeys,
     /// その他のホスト通知です。
     /// Thông báo chủ phiên khác.
     Other,

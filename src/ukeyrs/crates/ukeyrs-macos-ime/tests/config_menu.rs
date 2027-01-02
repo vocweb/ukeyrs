@@ -181,3 +181,102 @@ fn config_paths_helper_is_available_for_tests() {
     let paths = ConfigPaths::from_dir(dir.path().join("profile"));
     assert!(paths.config_file().ends_with("config.json"));
 }
+
+#[test]
+fn settings_and_ipc_recover_after_the_config_directory_is_replaced() {
+    let (dir, mut engine, paths) = open_engine(true);
+    let store = ConfigStore::new(paths.clone());
+    for revision in 0..5 {
+        store.update(revision, |_| Ok(())).expect("seed");
+    }
+    let wait = |engine: &mut ukeyrs_macos_ime::BridgeEngine, method, revision| {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while (
+            engine.current_config().typing_method,
+            engine.channel_revision(),
+        ) != (method, revision)
+        {
+            assert!(
+                Instant::now() < deadline,
+                "stuck before {method:?}@{revision}"
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    };
+    wait(&mut engine, TypingMethod::Telex, 5);
+    std::fs::rename(paths.config_dir(), dir.path().join("moved")).expect("move");
+    wait(&mut engine, TypingMethod::Telex, 0);
+    let saved = store
+        .update(0, |config| {
+            config.typing_method = TypingMethod::Vni;
+            Ok(())
+        })
+        .expect("save");
+    wait(&mut engine, TypingMethod::Vni, 1);
+    let next = AppConfig {
+        revision: 2,
+        ..saved
+    };
+    let ack = ConfigIpcClient::notify(&paths.ipc_endpoint(), &next, Duration::from_secs(2));
+    assert_eq!(ack.expect("ipc restarted"), 2);
+}
+
+#[test]
+fn a_replaced_directory_with_the_same_revision_is_applied_to_open_sessions() {
+    let (dir, mut engine, paths) = open_engine(true);
+    let store = ConfigStore::new(paths.clone());
+    let save = |mode| {
+        store
+            .update(0, |config| {
+                config.mode = mode;
+                Ok(())
+            })
+            .expect("save")
+    };
+    save(InputMode::Vietnamese);
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while engine.current_config().revision != 1 {
+        assert!(Instant::now() < deadline, "first save not seen");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let handle = active_session(&mut engine, 1);
+    std::fs::rename(paths.config_dir(), dir.path().join("moved")).expect("move");
+    save(InputMode::Direct);
+    // 改訂番号は同じ 1 のままなので、途中で読まずに監視の反映だけを待ちます。
+    // Số bản sửa đổi vẫn là 1, nên chỉ chờ bộ theo dõi áp dụng chứ không đọc giữa chừng.
+    std::thread::sleep(Duration::from_secs(1));
+    let pass = support::press_char(&mut engine, handle, 1, "a");
+    assert_eq!(engine.current_config().mode, InputMode::Direct);
+    assert_eq!(pass.action, DecisionAction::None);
+}
+
+#[test]
+fn ipc_recovers_when_the_replacement_directory_holds_a_corrupt_config() {
+    // 監視が空のディレクトリを先に見るかどうかは実行ごとに変わるため、両方の順序が出るまで繰り返します。
+    // Bộ theo dõi có thể thấy thư mục rỗng trước hoặc không, nên lặp nhiều vòng để gặp cả hai thứ tự.
+    for _ in 0..10 {
+        replace_with_corrupt_directory();
+    }
+}
+
+fn replace_with_corrupt_directory() {
+    let (dir, _engine, paths) = open_engine(true);
+    let prepared = dir.path().join("prepared");
+    std::fs::create_dir(&prepared).expect("prepare");
+    std::fs::write(prepared.join("config.json"), "{broken").expect("corrupt");
+    std::fs::rename(paths.config_dir(), dir.path().join("moved")).expect("move");
+    // 監視が先に空のディレクトリを作り直すことがあるため、置き換わるまで繰り返します。
+    // Bộ theo dõi có thể kịp tạo lại thư mục trước, nên lặp đến khi thay được.
+    while std::fs::rename(&prepared, paths.config_dir()).is_err() {
+        let _ = std::fs::remove_dir_all(paths.config_dir());
+    }
+    let next = AppConfig {
+        revision: 9,
+        ..AppConfig::default()
+    };
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while ConfigIpcClient::notify(&paths.ipc_endpoint(), &next, Duration::from_secs(1)).is_err() {
+        assert!(Instant::now() < deadline, "ipc not restarted");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}

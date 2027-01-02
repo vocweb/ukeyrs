@@ -128,3 +128,26 @@ fn watcher_quarantines_corrupt_file_and_accepts_recovery_then_new_revision() {
     );
     drop(watch);
 }
+
+#[cfg(unix)]
+#[test]
+fn watcher_survives_deletion_of_the_config_directory() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = ConfigStore::new(ConfigPaths::from_dir(dir.path().join("profile")));
+    let (sender, receiver) = mpsc::channel();
+    let _watch = ConfigWatch::start(store.clone(), Arc::new(RevisionGate::new(1)), move |new| {
+        let _ = sender.send(new.config.revision);
+    })
+    .unwrap();
+    std::fs::rename(store.paths().config_dir(), dir.path().join("moved")).unwrap();
+    std::thread::sleep(Duration::from_millis(300));
+    for revision in 0..3 {
+        store.update(revision, |_| Ok(())).unwrap();
+    }
+    let deadline = std::time::Instant::now() + Duration::from_secs(5);
+    while receiver
+        .recv_timeout(deadline.saturating_duration_since(std::time::Instant::now()))
+        .expect("update after the directory was recreated")
+        != 3
+    {}
+}

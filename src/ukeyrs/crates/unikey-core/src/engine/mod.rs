@@ -2,19 +2,22 @@
 //! Bộ máy âm tiết chuyển phím gốc thành từ tiếng Việt NFC.
 
 pub(crate) mod chars;
+pub(crate) mod marks;
 pub(crate) mod syllable;
 pub(crate) mod telex;
 pub(crate) mod tone;
 pub(crate) mod vni;
 
 use crate::config::TypingConfig;
+use crate::encoding::encode_char;
 use crate::engine::chars::{compose, encode_utf8};
-use crate::engine::syllable::{ParseInfo, is_vowel, parse};
+use crate::engine::marks::{CustomMethod, Mark};
+use crate::engine::syllable::{ParseInfo, is_bare_onset, is_vowel, parse};
 use crate::engine::telex::TelexAction;
 use crate::engine::tone::tone_allowed;
 use crate::engine::vni::VniAction;
 use crate::history::{History, Slot};
-use crate::types::{Shape, Tone};
+use crate::types::{Charset, Shape, Tone, TypingMethod};
 
 /// 1 単語を固定バッファへ描画する際の計測値です。
 /// Số đo thu được khi dựng một từ vào bộ đệm cố định.
@@ -63,13 +66,6 @@ impl Word {
         self.tone_slot = None;
     }
 
-    /// 表示スロット数（描画スカラー数でもあります）。
-    /// Số ô hiển thị (cũng là số điểm mã sau khi dựng).
-    #[must_use]
-    pub(crate) const fn slot_count(&self) -> usize {
-        self.history.len()
-    }
-
     /// この単語へ畳み込まれた生キー数です。
     /// Số phím gốc được gộp vào từ này.
     #[must_use]
@@ -91,38 +87,93 @@ impl Word {
         parse(self.history.as_slice(), modern)
     }
 
-    /// 単語を NFC UTF-8 として `buf` へ描画し計測値を返します。
-    /// Dựng từ dạng NFC UTF-8 vào `buf` và trả số đo.
-    pub(crate) fn render_into(&self, buf: &mut [u8], modern: bool) -> RenderInfo {
-        let _ = modern;
-        let mut offset = 0_usize;
-        let mut utf16_units = 0_usize;
-        let mut scalars = 0_usize;
-        for (index, slot) in self.history.as_slice().iter().enumerate() {
-            let ch = if let Some(literal) = slot.literal {
-                literal
+    fn glyph(&self, index: usize, slot: &Slot) -> char {
+        slot.literal.unwrap_or_else(|| {
+            let tone = if self.tone_slot == Some(index) {
+                self.tone
             } else {
-                let tone = if self.tone_slot == Some(index) {
-                    self.tone
-                } else {
-                    None
-                };
-                compose(slot.base, slot.shape, tone, slot.upper)
+                None
             };
-            let written = encode_utf8(ch, buf, offset);
-            if written == 0 {
-                break;
-            }
-            offset += written;
-            utf16_units += ch.len_utf16();
-            scalars += 1;
+            compose(slot.base, slot.shape, tone, slot.upper)
+        })
+    }
+
+    /// 表示中の単語を NFC の文字列として返します。
+    /// Trả từ đang hiển thị dưới dạng các ký tự NFC.
+    pub(crate) fn chars(&self) -> impl Iterator<Item = char> + Clone + '_ {
+        self.history
+            .as_slice()
+            .iter()
+            .enumerate()
+            .map(|(index, slot)| self.glyph(index, slot))
+    }
+
+    /// 末尾の記号を除いた単語本体の長さです。VIQR では `\\.` や `..` で入力した句読点が単語に残ります。
+    /// Độ dài phần chữ, không tính dấu câu ở cuối. Trong VIQR, dấu câu gõ bằng `\\.` hoặc `..` còn nằm trong từ.
+    pub(crate) fn body_len(&self) -> usize {
+        let slots = self.history.as_slice();
+        let trailing = slots
+            .iter()
+            .rev()
+            .take_while(|slot| slot.literal.is_some_and(|ch| ch.is_ascii_punctuation()))
+            .count();
+        slots.len() - trailing
+    }
+
+    /// 単語本体に残る生キーを入力順に返します。
+    /// Trả các phím gốc còn lại của phần chữ theo thứ tự gõ.
+    pub(crate) fn typed_body(&self) -> impl Iterator<Item = char> + Clone + '_ {
+        self.history.typed(self.body_len())
+    }
+
+    /// 単語を出力文字集合で `buf` へ描画し計測値を返します。
+    /// Dựng từ theo bảng mã đầu ra vào `buf` và trả số đo.
+    pub(crate) fn render_into(&self, buf: &mut [u8], charset: Charset) -> RenderInfo {
+        let mut info = RenderInfo {
+            graphemes: self.history.len(),
+            ..RenderInfo::default()
+        };
+        for ch in self.chars() {
+            encode_char(ch, charset, |unit| {
+                info.utf8_bytes += encode_utf8(unit, buf, info.utf8_bytes);
+                info.utf16_units += unit.len_utf16();
+                info.scalars += 1;
+            });
         }
-        RenderInfo {
-            utf8_bytes: offset,
-            utf16_units,
-            scalars,
-            graphemes: scalars,
+        info
+    }
+
+    /// 画面に声調または字形記号が残っているかどうか。
+    /// Từ đang hiển thị có còn dấu thanh hoặc dấu hình hay không.
+    pub(crate) fn has_marks(&self) -> bool {
+        self.tone.is_some()
+            || self
+                .history
+                .as_slice()
+                .iter()
+                .any(|slot| slot.shape != Shape::None)
+    }
+
+    /// 単語本体がベトナム語の音節、または頭子音だけかどうか。
+    /// Phần chữ là âm tiết tiếng Việt hợp lệ hoặc chỉ là phụ âm đầu.
+    pub(crate) fn is_vietnamese(&self, modern: bool) -> bool {
+        let body = &self.history.as_slice()[..self.body_len()];
+        match parse(body, modern) {
+            Some(info) => self.tone.is_none_or(|tone| tone_allowed(&info, tone)),
+            None => is_bare_onset(body),
         }
+    }
+
+    /// 単語を生キーの並びに戻します。以後の記号キーで再変換されません。
+    /// Đưa từ về đúng chuỗi phím gốc, các chữ này không bị bỏ dấu lại.
+    pub(crate) fn restore_keys(&mut self) {
+        let mut restored = History::new();
+        for key in self.history.typed(self.history.len()) {
+            restored.begin_key(key);
+            let _ = restored.push(Slot::literal(key));
+        }
+        self.clear_zeroize();
+        self.history = restored;
     }
 
     /// 有効な構造変化後に声調スロットを再計算します。
@@ -164,6 +215,7 @@ impl Word {
         if self.tone_slot == Some(popped_index) {
             self.tone = None;
             self.tone_slot = None;
+            self.history.forget_tone_keys();
         } else {
             let _ = popped;
             self.recompute_tone(modern);
@@ -173,23 +225,205 @@ impl Word {
 
     /// ベトナム語モードで英数字キーを 1 つ処理します。
     /// Xử lý một phím chữ hoặc số trong chế độ tiếng Việt.
-    pub(crate) fn process_char(&mut self, key: char, config: &TypingConfig) {
+    pub(crate) fn process_char(&mut self, key: char, config: &TypingConfig, custom: &CustomMethod) {
+        self.history.begin_key(key);
         match config.method {
-            crate::types::TypingMethod::Telex => self.process_telex(key, config),
-            crate::types::TypingMethod::Vni => self.process_vni(key, config),
+            TypingMethod::Telex | TypingMethod::SimpleTelex => self.process_telex(key, config),
+            TypingMethod::Vni => self.process_vni(key, config),
+            TypingMethod::Viqr | TypingMethod::Custom => {
+                if self.apply_mapped(key, config, custom) {
+                    return;
+                }
+                if key.is_ascii_digit() {
+                    self.append_literal(key);
+                } else {
+                    self.append_letter(key, config.modern_style);
+                }
+            }
         }
     }
 
-    /// 現在単語へ声調キーを適用します。
-    /// Áp dụng phím dấu thanh cho từ đang soạn.
-    fn apply_tone(
+    /// 記号が単語に作用した場合だけ `true` を返します。作用しない記号は区切り文字として扱います。
+    /// Chỉ trả `true` khi dấu câu tác động lên từ; nếu không, dấu câu là ký tự phân cách.
+    pub(crate) fn process_symbol(
         &mut self,
         key: char,
-        tone: Tone,
-        modern: bool,
-        spell_check: bool,
-        fail_as_letter: bool,
-    ) {
+        config: &TypingConfig,
+        custom: &CustomMethod,
+    ) -> bool {
+        if !key.is_ascii_punctuation()
+            || !matches!(config.method, TypingMethod::Viqr | TypingMethod::Custom)
+        {
+            return false;
+        }
+        self.history.begin_key(key);
+        if self.apply_mapped(key, config, custom) {
+            return true;
+        }
+        // VIQR の `\\` は次の記号キーをそのまま入力するための前置キーです。
+        // Trong VIQR, `\\` đứng trước phím dấu để gõ nguyên ký tự đó.
+        if config.method == TypingMethod::Viqr && key == '\\' && !self.ends_with_escape() {
+            self.append_literal(key);
+            return true;
+        }
+        false
+    }
+
+    fn ends_with_escape(&self) -> bool {
+        self.history
+            .as_slice()
+            .last()
+            .is_some_and(|slot| slot.literal == Some('\\'))
+    }
+
+    /// 対応表で割り当てられた記号を単語へ適用します。
+    /// Áp dụng dấu được gán trong bảng ánh xạ vào từ.
+    fn apply_mapped(&mut self, key: char, config: &TypingConfig, custom: &CustomMethod) -> bool {
+        let Ok(code) = u8::try_from(key.to_ascii_lowercase()) else {
+            return false;
+        };
+        let table = if config.method == TypingMethod::Viqr {
+            &CustomMethod::VIQR
+        } else {
+            custom
+        };
+        if config.method == TypingMethod::Viqr
+            && self.ends_with_escape()
+            && table.marks(code).next().is_some()
+            // `C:\\dev` の `\\` を消さないよう、`\\d` は直前が `d` のときだけ解釈します。
+            // Chỉ hiểu `\\d` khi trước đó là `d`, để không làm mất `\\` trong `C:\\dev`.
+            && (code != b'd'
+                || self.history.as_slice().iter().rev().nth(1).is_some_and(|slot| slot.base == b'd'))
+        {
+            let index = self.history.len() - 1;
+            if let Some(slot) = self.history.slot_mut(index) {
+                slot.literal = Some(key);
+            }
+            self.history.consume_raw_key(index);
+            return true;
+        }
+        let modern = config.modern_style;
+        table.marks(code).any(|(mark, base)| match mark {
+            Mark::Tone(tone) => self.apply_tone(key, tone, modern, config.spell_check),
+            Mark::Clear => self.apply_remove_tone(),
+            Mark::Shape(Shape::Stroke) => self.apply_stroke(modern),
+            Mark::Shape(shape) => self.apply_mapped_shape(key, shape, base, config),
+        })
+    }
+
+    /// 単語が `d` 1 文字のときだけ `đ` にします。
+    /// Chỉ đổi thành `đ` khi từ đang có đúng một chữ `d`.
+    fn apply_stroke(&mut self, modern: bool) -> bool {
+        if self.history.len() != 1 {
+            return false;
+        }
+        match self.history.slot_mut(0) {
+            Some(slot) if slot.base == b'd' && slot.shape == Shape::None => {
+                slot.shape = Shape::Stroke;
+            }
+            _ => return false,
+        }
+        self.history.consume_raw_key(0);
+        self.recompute_tone(modern);
+        true
+    }
+
+    fn apply_mapped_shape(
+        &mut self,
+        key: char,
+        shape: Shape,
+        base: Option<u8>,
+        config: &TypingConfig,
+    ) -> bool {
+        let modern = config.modern_style;
+        let accepts = |slot: &Slot| {
+            base.is_none_or(|base| base == slot.base)
+                && match shape {
+                    Shape::Circ => matches!(slot.base, b'a' | b'e' | b'o'),
+                    Shape::Horn => matches!(slot.base, b'o' | b'u'),
+                    Shape::Breve => slot.base == b'a',
+                    Shape::None | Shape::Stroke => false,
+                }
+        };
+        let parsed = self.parsed(modern);
+        let range = parsed.map_or(0..self.history.len(), |info| {
+            info.onset_len..info.coda_start
+        });
+        if shape == Shape::Horn && parsed.is_some() {
+            // `uo` は `ươ` として 1 回のキーでまとめて変換します。
+            // Cụm `uo` được đổi cả hai chữ thành `ươ` bằng một phím.
+            for o in range.clone().skip(1) {
+                let plain = |index: usize, base: u8| {
+                    self.history
+                        .slot(index)
+                        .is_some_and(|slot| slot.base == base && slot.shape == Shape::None)
+                };
+                if !plain(o - 1, b'u') || !plain(o, b'o') {
+                    continue;
+                }
+                // RFC 1456 の `uo+` は `uơ` なので、`thuở` を入力できるよう末尾の `uo` はまとめません。
+                // Theo RFC 1456, `uo+` là `uơ`, nên không gộp cụm `uo` ở cuối từ để còn gõ được `thuở`.
+                if config.method == TypingMethod::Viqr && o + 1 == self.history.len() {
+                    continue;
+                }
+                self.set_shape(o - 1, shape);
+                self.set_shape(o, shape);
+                if self.parsed(modern).is_some() {
+                    self.history.consume_pair_key(o - 1, o);
+                    self.recompute_tone(modern);
+                    return true;
+                }
+                self.set_shape(o - 1, Shape::None);
+                self.set_shape(o, Shape::None);
+            }
+        }
+        for index in range.clone().rev() {
+            let free = self
+                .history
+                .slot(index)
+                .is_some_and(|slot| slot.shape == Shape::None && accepts(slot));
+            if !free || self.is_qu_glide(index) {
+                continue;
+            }
+            self.set_shape(index, shape);
+            if self.parsed(modern).is_some() {
+                self.history.consume_raw_key(index);
+                self.recompute_tone(modern);
+                return true;
+            }
+            self.set_shape(index, Shape::None);
+        }
+        let repeated = range.rev().find(|index| {
+            self.history
+                .slot(*index)
+                .is_some_and(|slot| slot.shape == shape && accepts(slot))
+        });
+        match repeated {
+            Some(index) if parsed.is_some() => {
+                self.toggle_shape_and_emit(index, key, modern);
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// `qu` の `u` は子音の一部なので、ホーンの対象にしません。
+    /// Chữ `u` trong `qu` thuộc phụ âm đầu nên không nhận dấu móc.
+    fn is_qu_glide(&self, index: usize) -> bool {
+        index == 1
+            && self.history.slot(0).is_some_and(|slot| slot.base == b'q')
+            && self.history.slot(1).is_some_and(|slot| slot.base == b'u')
+    }
+
+    fn set_shape(&mut self, index: usize, shape: Shape) {
+        if let Some(slot) = self.history.slot_mut(index) {
+            slot.shape = shape;
+        }
+    }
+
+    /// 現在単語へ声調キーを適用します。適用できなければ `false` を返し、単語を変更しません。
+    /// Áp dụng phím dấu thanh cho từ đang soạn. Nếu không áp dụng được thì trả `false` và giữ nguyên từ.
+    fn apply_tone(&mut self, key: char, tone: Tone, modern: bool, spell_check: bool) -> bool {
         let parsed = self.parsed(modern);
         // 有効な声調を繰り返すと記号を戻して生キーを出力します。
         // Lặp lại dấu thanh đang dùng sẽ bỏ dấu và phát phím gốc.
@@ -197,14 +431,15 @@ impl Word {
             self.tone = None;
             self.tone_slot = None;
             self.append_literal(key);
-            return;
+            self.history.settle_tone_keys();
+            return true;
         }
         if let Some(info) = parsed {
             if tone_allowed(&info, tone) {
                 self.tone = Some(tone);
                 self.tone_slot = Some(info.target);
-                self.history.consume_raw_key(info.target);
-                return;
+                self.history.consume_tone_key(info.target);
+                return true;
             }
         } else if !spell_check {
             // スペルチェック無効でも参照実装は無効単語の最後の母音へ声調を置きます。
@@ -223,30 +458,27 @@ impl Word {
             if let Some(index) = target {
                 self.tone = Some(tone);
                 self.tone_slot = Some(index);
-                self.history.consume_raw_key(index);
-                return;
+                self.history.consume_tone_key(index);
+                return true;
             }
         }
-        if fail_as_letter {
-            self.append_letter(key, modern);
-        } else {
-            self.append_literal(key);
-        }
+        false
     }
 
-    /// 有効な声調を外し、無ければキーを生のまま残します。
-    /// Bỏ dấu thanh đang có, hoặc giữ phím gốc khi không có dấu.
-    fn apply_remove_tone(&mut self, key: char) {
-        if self.tone.is_some() {
-            let index = self
-                .tone_slot
-                .unwrap_or_else(|| self.history.len().saturating_sub(1));
-            self.history.consume_raw_key(index);
-            self.tone = None;
-            self.tone_slot = None;
-        } else {
-            self.append_literal(key);
+    /// 有効な声調を外します。声調がなければ `false` を返します。
+    /// Bỏ dấu thanh đang có. Trả `false` khi từ không có dấu thanh.
+    fn apply_remove_tone(&mut self) -> bool {
+        if self.tone.is_none() {
+            return false;
         }
+        let index = self
+            .tone_slot
+            .unwrap_or_else(|| self.history.len().saturating_sub(1));
+        self.history.consume_tone_key(index);
+        self.history.settle_tone_keys();
+        self.tone = None;
+        self.tone_slot = None;
+        true
     }
 
     /// 字形の繰り返しでは字形記号を外してキーを出力します。
@@ -256,6 +488,7 @@ impl Word {
             slot.shape = Shape::None;
         }
         self.append_literal(key);
+        self.history.settle_shape_keys(index);
         self.recompute_tone(modern);
     }
 
@@ -421,9 +654,10 @@ impl Word {
             }
             TelexAction::HornOrBreve => {
                 let parsed = self.parsed(modern);
+                let simple = config.method == TypingMethod::SimpleTelex;
                 // 固定 qu 頭の後の Telex w はホーン付き u を母音核として挿入します。
                 // Telex w sau phụ âm đầu cố định qu chèn nguyên âm u có móc.
-                if parsed.is_none() && self.history.len() == 2 {
+                if !simple && parsed.is_none() && self.history.len() == 2 {
                     let first = self.history.slot(0).copied();
                     let second = self.history.slot(1).copied();
                     if let (Some(a), Some(b)) = (first, second)
@@ -493,7 +727,7 @@ impl Word {
                             slot.shape = Shape::Horn;
                         }
                         if self.parsed(modern).is_some() {
-                            self.history.consume_raw_key(o_index);
+                            self.history.consume_pair_key(u_index, o_index);
                             self.recompute_tone(modern);
                             return;
                         }
@@ -511,6 +745,9 @@ impl Word {
                     info.onset_len..info.coda_start
                 });
                 for index in candidates.rev() {
+                    if simple && self.is_qu_glide(index) {
+                        continue;
+                    }
                     let Some(slot) = self.history.slot_mut(index) else {
                         continue;
                     };
@@ -550,12 +787,16 @@ impl Word {
                 }
                 // 単語にまだ母音がない場合、Telex の w は直接 ư を入力します（単語境界後や qu/q の後など）。
                 // Telex w gõ thẳng ư khi từ chưa có nguyên âm (ví dụ sau ranh giới từ hoặc sau qu/q).
-                let has_vowel = self
-                    .history
-                    .as_slice()
-                    .iter()
-                    .any(|slot| slot.is_letter() && is_vowel(slot.base));
-                if !has_vowel {
+                // 生キーへ戻した単語の母音は literal なので、そちらも数えます。
+                // Từ đã trả về phím gốc giữ nguyên âm ở dạng literal nên cũng phải tính.
+                let has_vowel = self.history.as_slice().iter().any(|slot| {
+                    is_vowel(slot.base)
+                        || slot
+                            .literal
+                            .and_then(|ch| u8::try_from(ch.to_ascii_lowercase()).ok())
+                            .is_some_and(is_vowel)
+                });
+                if !simple && !has_vowel {
                     let upper = key.is_ascii_uppercase();
                     let _ = self.history.push(Slot {
                         base: b'u',
@@ -571,9 +812,15 @@ impl Word {
                 self.append_literal(key);
             }
             TelexAction::Tone(tone) => {
-                self.apply_tone(key, tone, modern, config.spell_check, true);
+                if !self.apply_tone(key, tone, modern, config.spell_check) {
+                    self.append_letter(key, modern);
+                }
             }
-            TelexAction::RemoveTone => self.apply_remove_tone(key),
+            TelexAction::RemoveTone => {
+                if !self.apply_remove_tone() {
+                    self.append_literal(key);
+                }
+            }
             TelexAction::Letter => self.append_letter(key, modern),
         }
     }
@@ -615,7 +862,7 @@ impl Word {
                     slot.shape = Shape::Horn;
                 }
                 if self.parsed(modern).is_some() {
-                    self.history.consume_raw_key(o_index);
+                    self.history.consume_pair_key(u_index, o_index);
                     applied = true;
                 } else {
                     if let Some(slot) = self.history.slot_mut(u_index) {
@@ -752,9 +999,15 @@ impl Word {
         }
         match vni::classify(key) {
             VniAction::Tone(tone) => {
-                self.apply_tone(key, tone, modern, config.spell_check, false);
+                if !self.apply_tone(key, tone, modern, config.spell_check) {
+                    self.append_literal(key);
+                }
             }
-            VniAction::RemoveTone => self.apply_remove_tone(key),
+            VniAction::RemoveTone => {
+                if !self.apply_remove_tone() {
+                    self.append_literal(key);
+                }
+            }
             VniAction::StrokeD => {
                 let can_stroke = self.history.len() == 1
                     && self.history.slot(0).is_some_and(|slot| {

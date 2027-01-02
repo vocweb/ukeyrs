@@ -31,6 +31,7 @@ UNIKEY_STATIC_ASSERT(sizeof(UnikeyOutcome) == 16, outcome_size);
 UNIKEY_STATIC_ASSERT(offsetof(UnikeyOutcome, reserved) == 12, outcome_reserved_offset);
 UNIKEY_STATIC_ASSERT(sizeof(UnikeyEvent) == 24, event_size);
 UNIKEY_STATIC_ASSERT(offsetof(UnikeyEvent, reserved) == 20, event_reserved_offset);
+UNIKEY_STATIC_ASSERT(sizeof(UnikeyMacro) == 4 * sizeof(size_t), macro_size);
 
 static UnikeyConfig default_config(void) {
     UnikeyConfig config;

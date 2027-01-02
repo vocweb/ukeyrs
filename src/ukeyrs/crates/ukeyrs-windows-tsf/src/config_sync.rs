@@ -7,8 +7,8 @@ use std::{
     time::Duration,
 };
 use ukeyrs_config::{
-    AppConfig, ConfigChannel, ConfigIpcServer, ConfigPaths, ConfigStore, ConfigWarning,
-    ConfigWatch, InputMode, IpcError, KeyCombo, RevisionGate,
+    AppConfig, Charset, ConfigChannel, ConfigIpcServer, ConfigPaths, ConfigStore, ConfigVersion,
+    ConfigWatch, InputMode, IpcError, KeyCombo, RevisionGate, TypingMethod,
 };
 use unikey_ffi::UnikeyConfig;
 
@@ -61,10 +61,26 @@ struct Snapshot {
     shortcut: (u32, u32),
 }
 impl Snapshot {
+    // TSF 側は記号キーを区切り文字として確定し、確定時に文字列を再挿入しない。M4 の方式・文字集合・復元を
+    // 渡すと表示と確定がずれるため、対応するまでは Telex/VNI と NFC だけを渡す。
+    // Cầu TSF chốt dấu câu như ký tự phân cách và không chèn lại chữ khi chốt. Nếu chuyển kiểu gõ, bảng mã
+    // và tự khôi phục của M4 thì chữ hiển thị sẽ lệch chữ chốt, nên chỉ chuyển Telex/VNI và NFC tới khi hỗ trợ.
+    fn supported(app: &AppConfig) -> AppConfig {
+        AppConfig {
+            typing_method: match app.typing_method {
+                TypingMethod::Vni => TypingMethod::Vni,
+                _ => TypingMethod::Telex,
+            },
+            charset: Charset::UnicodeNfc,
+            auto_restore: false,
+            ..app.clone()
+        }
+    }
+
     fn new(app: &AppConfig) -> Option<Self> {
         Some(Self {
             revision: app.revision,
-            config: UnikeyConfig::try_from(app).ok()?,
+            config: UnikeyConfig::try_from(&Self::supported(app)).ok()?,
             shortcut: if app.shortcut.enabled {
                 shortcut(&app.shortcut.combo)
             } else {
@@ -81,6 +97,7 @@ enum Change {
 struct State {
     current: AppConfig,
     cached: Snapshot,
+    version: ConfigVersion,
     pending: usize,
 }
 impl State {
@@ -88,9 +105,12 @@ impl State {
         let Some(channel) = channel else {
             return Some(());
         };
-        if self.pending == 0 && channel.revision() != self.current.revision {
-            let app = channel.snapshot();
+        if self.pending == 0
+            && let Some((version, app)) =
+                channel.changed_since(self.version.at(self.current.revision))
+        {
             self.cached = Snapshot::new(&app)?;
+            self.version = version;
             self.current = app;
         }
         Some(())
@@ -111,6 +131,7 @@ impl Bridge {
         Some(Self {
             state: Arc::new(Mutex::new(State {
                 cached: Snapshot::new(&current)?,
+                version: ConfigVersion::initial(&current),
                 current,
                 pending: 0,
             })),
@@ -138,6 +159,7 @@ impl Bridge {
         let cached = Snapshot::new(&current)?;
         let channel = Arc::new(ConfigChannel::new(current.clone()));
         let state = Arc::new(Mutex::new(State {
+            version: ConfigVersion::initial(&current),
             current,
             cached,
             pending: 0,
@@ -150,10 +172,7 @@ impl Bridge {
             store.clone(),
             Arc::new(RevisionGate::new(cached.revision)),
             move |outcome| {
-                if matches!(
-                    outcome.warning,
-                    Some(ConfigWarning::CorruptFileQuarantined { .. })
-                ) {
+                if outcome.restarts_revisions() {
                     let _ = watch_channel.apply_recovered(&outcome.config);
                 } else {
                     let _ = watch_channel.apply(&outcome.config);
@@ -276,7 +295,7 @@ impl Drop for Bridge {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ukeyrs_config::{ConfigIpcClient, TypingMethod};
+    use ukeyrs_config::ConfigIpcClient;
     #[test]
     fn isolated_updates_are_atomic_and_do_not_overwrite_desktop_settings() {
         let bridge = Bridge::isolated().unwrap();
@@ -296,6 +315,24 @@ mod tests {
         let desktop = Bridge::open(ConfigPaths::from_dir(dir.path())).unwrap();
         assert_eq!(desktop.apply_input(word), None);
         assert_eq!(desktop.snapshot(), Bridge::isolated().unwrap().snapshot());
+    }
+
+    #[test]
+    fn unsupported_m4_options_never_reach_the_tsf_engine() {
+        let baseline = Snapshot::new(&AppConfig::default()).unwrap().config;
+        for typing_method in [
+            TypingMethod::SimpleTelex,
+            TypingMethod::Viqr,
+            TypingMethod::Custom,
+        ] {
+            let app = AppConfig {
+                typing_method,
+                charset: Charset::Tcvn3Abc,
+                auto_restore: true,
+                ..AppConfig::default()
+            };
+            assert_eq!(Snapshot::new(&app).unwrap().config, baseline);
+        }
     }
 
     #[test]

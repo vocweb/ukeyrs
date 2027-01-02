@@ -422,6 +422,7 @@ pub(crate) fn ensure_private_dir(path: &Path) -> io::Result<()> {
                 "config.json"
                     | "config.lock"
                     | "config.json.corrupt"
+                    | crate::install_request::INSTALL_REQUEST_FILE
                     | crate::single_instance::INSTANCE_LOCK_FILE
                     | crate::single_instance::ACTIVATE_SIGNAL_FILE
             ) || name.starts_with("config.json.corrupt.")

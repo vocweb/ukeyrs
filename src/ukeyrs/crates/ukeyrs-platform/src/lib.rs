@@ -9,7 +9,10 @@ use std::path::Path;
 
 use ukeyrs_config::KeyCombo;
 
+mod activation;
 pub mod menu;
+
+pub use activation::{Activation, ActivationOutcome, ActivationReason, ActivationTicket};
 
 /// OS が報告する入力ソースの状態です。
 /// Trạng thái nguồn nhập do hệ điều hành báo cáo.
@@ -149,6 +152,10 @@ pub trait PlatformHost: Send + Sync {
     /// 現在の入力ソース状態を返します。
     /// Trả về trạng thái nguồn nhập hiện tại.
     fn source_status(&self) -> SourceStatus;
+
+    /// 利用者のセッションで UKeyRs を有効化して選択します。1 回の呼び出しで 1 回だけ試します。
+    /// Bật và chọn UKeyRs trong phiên người dùng. Mỗi lần gọi chỉ thử một lần.
+    fn activate_input_source(&self, reason: ActivationReason) -> ActivationOutcome;
 
     /// 組み合わせが OS または既存操作と衝突するか確認します。
     /// Kiểm tra tổ hợp có xung đột với hệ điều hành hoặc thao tác hiện có không.

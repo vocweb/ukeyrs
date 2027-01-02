@@ -29,6 +29,9 @@ pub enum ConfigWarning {
         /// Đường dẫn tệp cách ly.
         backup_path: PathBuf,
     },
+    /// 設定ディレクトリが作り直され、改訂番号が最初から数え直されています。監視だけが報告します。
+    /// Thư mục cấu hình đã được tạo lại nên số bản sửa đổi đếm lại từ đầu. Chỉ bộ theo dõi báo cảnh báo này.
+    DirectoryReplaced,
     /// 旧スキーマから移行しました。
     /// Đã di trú từ lược đồ cũ.
     Migrated {
@@ -48,6 +51,18 @@ pub struct LoadOutcome {
     /// 破損退避・移行などの警告。
     /// Cảnh báo cách ly tệp hỏng hoặc di trú.
     pub warning: Option<ConfigWarning>,
+}
+
+impl LoadOutcome {
+    /// 改訂番号が小さくなっていても受け入れるべき設定かどうか。
+    /// Cấu hình này có phải được nhận dù số bản sửa đổi nhỏ hơn hay không.
+    #[must_use]
+    pub const fn restarts_revisions(&self) -> bool {
+        matches!(
+            self.warning,
+            Some(ConfigWarning::CorruptFileQuarantined { .. } | ConfigWarning::DirectoryReplaced)
+        )
+    }
 }
 
 /// 設定ストアのエラーです。

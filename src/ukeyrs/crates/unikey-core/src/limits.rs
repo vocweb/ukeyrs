@@ -21,9 +21,12 @@ pub const MAX_TEMP_GRAPHEMES: usize = 256;
 /// Dung lượng ô cố định nội bộ. Bằng giới hạn điểm mã công bố để không trạng thái hợp lệ nào vượt mảng cố định.
 pub(crate) const MAX_SLOTS: usize = MAX_TEMP_SCALARS;
 
-/// 内部固定出力バッファの UTF-8 バイト容量です。
-/// Dung lượng bộ đệm đầu ra cố định nội bộ tính theo byte UTF-8.
-pub(crate) const OUTPUT_BUF_CAP: usize = MAX_TEMP_UTF8_BYTES + 64;
+/// 内部固定出力バッファの UTF-8 バイト容量です。省略入力の置換内容（256 文字、NFD で 1 文字最大 5 バイト）と単語末尾の記号（最大 256 個）が収まります。
+/// Dung lượng bộ đệm đầu ra cố định nội bộ tính theo byte UTF-8, đủ cho nội dung gõ tắt 256 ký tự, mỗi ký tự NFD tối đa 5 byte, cùng tối đa 256 dấu câu ở cuối từ.
+pub(crate) const OUTPUT_BUF_CAP: usize = MAX_OUTPUT_BYTES;
+/// セッションが 1 回に返す UTF-8 バイト数の上限です。
+/// Số byte UTF-8 tối đa phiên trả về trong một lần.
+pub const MAX_OUTPUT_BYTES: usize = 1536;
 
 /// 所有テキストのスナップショットを測る単位です。
 /// Đơn vị dùng khi đo ảnh chụp văn bản đang sở hữu.

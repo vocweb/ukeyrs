@@ -10,7 +10,8 @@ repository.workspace = true
 crate-type = ["rlib", "staticlib", "cdylib"]
 
 [dependencies]
-zeroize.workspace = true
+unicode-normalization = "=0.1.26"
+zeroize = { workspace = true, features = ["alloc"] }
 
 [dev-dependencies]
 unikey-testkit = { path = "../unikey-testkit" }

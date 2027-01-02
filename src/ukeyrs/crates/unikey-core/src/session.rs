@@ -2,9 +2,13 @@
 //! Phiên nhập theo từng client: bộ máy từ, giới hạn, sự kiện và xóa bộ nhớ.
 
 use crate::config::{ConfigError, TypingConfig};
+use crate::encoding::encode_into;
 use crate::engine::Word;
-use crate::events::{HostEvent, KeyPolicy};
-use crate::limits::{LimitReason, Limits, OUTPUT_BUF_CAP};
+use crate::engine::chars::encode_utf8;
+use crate::engine::marks::CustomMethod;
+use crate::events::{HostCommand, HostEvent, KeyPolicy};
+use crate::limits::{LimitReason, Limits, MAX_RAW_KEYS, OUTPUT_BUF_CAP};
+use crate::macros::MacroTable;
 use crate::output::{CoreOutput, EventOutcome};
 use crate::types::KeyInput;
 use crate::zeroize::{clear_bytes, reset_byte_buffer};
@@ -14,6 +18,8 @@ use crate::zeroize::{clear_bytes, reset_byte_buffer};
 pub struct Session {
     config: TypingConfig,
     config_revision: u32,
+    custom: CustomMethod,
+    macros: MacroTable,
     limits: Limits,
     word: Word,
     out_buf: [u8; OUTPUT_BUF_CAP],
@@ -24,6 +30,21 @@ pub struct Session {
     sensitive: bool,
     ownership_lost: bool,
     closed: bool,
+}
+
+/// 単語を終えた操作です。復元と省略入力の可否を決めます。
+/// Thao tác kết thúc từ, quyết định có khôi phục và mở rộng gõ tắt hay không.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum WordEnd {
+    /// 区切り文字、Enter、Tab。
+    /// Dấu phân cách, Enter hoặc Tab.
+    Typed,
+    /// 矢印、ショートカット、フォーカス移動、モード変更、貼り付け。
+    /// Mũi tên, phím tắt, đổi focus, đổi chế độ hoặc dán.
+    Moved,
+    /// Esc。表示中の文字をそのまま残します。
+    /// Esc, giữ đúng chữ đang hiển thị.
+    Verbatim,
 }
 
 impl Session {
@@ -46,6 +67,8 @@ impl Session {
         Self {
             config,
             config_revision: 1,
+            custom: CustomMethod::default(),
+            macros: MacroTable::default(),
             limits,
             word: Word::new(),
             out_buf: [0_u8; OUTPUT_BUF_CAP],
@@ -121,6 +144,18 @@ impl Session {
         Ok(self.config_revision)
     }
 
+    /// 利用者定義方式のキーを差し替えます。次のキーから有効です。
+    /// Thay bảng phím của kiểu gõ tự định nghĩa, có hiệu lực từ phím kế tiếp.
+    pub fn set_custom_method(&mut self, custom: CustomMethod) {
+        self.custom = custom;
+    }
+
+    /// 省略入力表を差し替えます。無効時は空の表を渡し、以前の内容は消去されます。
+    /// Thay bảng gõ tắt. Khi tắt tính năng, truyền bảng rỗng; nội dung cũ được xóa khỏi bộ nhớ.
+    pub fn set_macros(&mut self, macros: MacroTable) {
+        self.macros = macros;
+    }
+
     /// 設定とモードを保ったまま一時入力状態を初期化します。
     /// Đặt lại trạng thái soạn tạm thời trong khi giữ cấu hình và chế độ.
     pub fn reset(&mut self) {
@@ -166,9 +201,71 @@ impl Session {
     fn render_current(&mut self) -> crate::engine::RenderInfo {
         let info = self
             .word
-            .render_into(&mut self.out_buf, self.config.modern_style);
-        self.out_len = info.utf8_bytes;
+            .render_into(&mut self.out_buf, self.config.charset);
+        self.set_output_len(info.utf8_bytes);
         info
+    }
+
+    /// 出力が短くなったとき、以前の文字をバッファに残しません。
+    /// Khi đầu ra ngắn lại, không để chữ cũ còn trong bộ đệm.
+    fn set_output_len(&mut self, len: usize) {
+        if len < self.out_len {
+            clear_bytes(&mut self.out_buf[len..self.out_len]);
+        }
+        self.out_len = len;
+    }
+
+    /// 単語末尾の記号を出力へ書き足します。
+    /// Nối dấu câu ở cuối từ vào đầu ra.
+    fn append_trailing_symbols(&mut self) {
+        let body = self.word.body_len();
+        for ch in self.word.chars().skip(body) {
+            self.out_len += encode_utf8(ch, &mut self.out_buf, self.out_len);
+        }
+    }
+
+    /// 確定する文字列を `out_buf` に作り、単語を終了状態にします。
+    /// Dựng chuỗi sẽ chốt vào `out_buf` và đánh dấu từ đã kết thúc.
+    fn finish_word(&mut self, end: WordEnd) {
+        self.render_current();
+        self.finalized = true;
+        if end == WordEnd::Verbatim || self.word.is_empty() {
+            return;
+        }
+        let vietnamese = self.word.is_vietnamese(self.config.modern_style);
+        if end == WordEnd::Typed {
+            // 有効なベトナム語を生キーの略語で上書きしないよう、表示文字列を先に照合します。
+            // So chữ đang hiển thị trước để phím gốc trùng chuỗi viết tắt không ghi đè từ tiếng Việt hợp lệ.
+            let shown = self.word.chars().take(self.word.body_len());
+            let found = self.macros.find(shown).or_else(|| {
+                (!vietnamese)
+                    .then(|| self.macros.find(self.word.typed_body()))
+                    .flatten()
+            });
+            if let Some(text) = found {
+                let capacity = OUTPUT_BUF_CAP - MAX_RAW_KEYS;
+                match encode_into(text, self.config.charset, &mut self.out_buf[..capacity]) {
+                    Some(len) => {
+                        self.set_output_len(len);
+                        self.append_trailing_symbols();
+                    }
+                    None => {
+                        clear_bytes(&mut self.out_buf);
+                        self.render_current();
+                    }
+                }
+                return;
+            }
+        }
+        // 記号が残っていない単語は利用者が既に取り消した結果なので、そのまま残します。
+        // Từ không còn dấu là kết quả người dùng đã tự hủy dấu nên giữ nguyên.
+        if self.config.auto_restore && !vietnamese && self.word.has_marks() {
+            self.set_output_len(0);
+            for key in self.word.typed_body() {
+                self.out_len += encode_utf8(key, &mut self.out_buf, self.out_len);
+            }
+            self.append_trailing_symbols();
+        }
     }
 
     // 内部の結果組み立てを簡潔に保つため引数を明示しています。
@@ -311,14 +408,24 @@ impl Session {
                 }
             }
             KeyInput::Char(ch) => {
-                if !is_word_char(ch) {
+                let symbol = !is_word_char(ch);
+                if symbol && !ch.is_ascii_punctuation() {
                     return self.process_separator(ch, policy);
                 }
                 if self.word.raw_keys() >= self.limits.max_raw_keys {
-                    return self.limit_reached(LimitReason::RawKeys);
+                    return if symbol {
+                        self.process_separator(ch, policy)
+                    } else {
+                        self.limit_reached(LimitReason::RawKeys)
+                    };
                 }
                 let saved = self.word;
-                self.word.process_char(ch, &self.config);
+                if !symbol {
+                    self.word.process_char(ch, &self.config, &self.custom);
+                } else if !self.word.process_symbol(ch, &self.config, &self.custom) {
+                    self.word = saved;
+                    return self.process_separator(ch, policy);
+                }
                 let info = self.render_current();
                 let raw_keys = self.word.raw_keys();
                 if let Some(reason) = self.limits.check(
@@ -337,8 +444,8 @@ impl Session {
     }
 
     fn process_separator(&mut self, ch: char, policy: KeyPolicy) -> CoreOutput<'_> {
-        self.render_current();
         if self.word.is_empty() {
+            self.render_current();
             return self.make_output(
                 EventOutcome::HandledByApp,
                 false,
@@ -349,9 +456,9 @@ impl Session {
                 0,
             );
         }
+        self.finish_word(WordEnd::Typed);
         let newline = matches!(ch, '\n' | '\r');
         if policy.insert_separators && !newline && self.append_separator_output(ch) {
-            self.finalized = true;
             self.make_output(
                 EventOutcome::CommitIncludingSeparator,
                 true,
@@ -362,7 +469,6 @@ impl Session {
                 0,
             )
         } else {
-            self.finalized = true;
             self.make_output(
                 EventOutcome::CommitBeforeSeparator,
                 false,
@@ -446,7 +552,7 @@ impl Session {
             HostEvent::CompositionRejected {
                 host_accepted_scalars,
             } => {
-                let owned_scalars = self.word.slot_count();
+                let owned_scalars = self.output().chars().count();
                 let accepted = host_accepted_scalars.min(owned_scalars);
                 self.clear_composition();
                 self.finalized = false;
@@ -476,8 +582,11 @@ impl Session {
                         0,
                     )
                 } else {
-                    self.render_current();
-                    self.finalized = true;
+                    self.finish_word(match kind {
+                        HostCommand::Enter | HostCommand::Tab => WordEnd::Typed,
+                        HostCommand::Escape => WordEnd::Verbatim,
+                        _ => WordEnd::Moved,
+                    });
                     self.make_output(
                         EventOutcome::CommitAndHandCommand(kind),
                         false,
@@ -501,8 +610,7 @@ impl Session {
                         0,
                     )
                 } else {
-                    self.render_current();
-                    self.finalized = true;
+                    self.finish_word(WordEnd::Moved);
                     self.make_output(
                         EventOutcome::PastePassThrough,
                         false,
@@ -514,7 +622,12 @@ impl Session {
                     )
                 }
             }
-            HostEvent::Other => self.make_output(
+            HostEvent::RestoreKeys if !self.word.is_empty() => {
+                self.word.restore_keys();
+                self.render_current();
+                self.make_output(EventOutcome::Compose, true, false, false, false, None, 0)
+            }
+            HostEvent::RestoreKeys | HostEvent::Other => self.make_output(
                 EventOutcome::HandledByApp,
                 false,
                 false,
@@ -542,8 +655,7 @@ impl Session {
             );
         }
         if host_allows_commit {
-            self.render_current();
-            self.finalized = true;
+            self.finish_word(WordEnd::Moved);
             self.ownership_lost = true;
             self.make_output(
                 EventOutcome::CommitBeforeMove,
@@ -569,8 +681,7 @@ impl Session {
         }
         let had_word = !self.word.is_empty();
         if had_word {
-            self.render_current();
-            self.finalized = true;
+            self.finish_word(WordEnd::Moved);
         }
         self.mode_viet = viet_key;
         self.make_output(
@@ -603,6 +714,24 @@ fn is_word_char(ch: char) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shorter_output_leaves_no_earlier_text_in_the_buffer() {
+        let mut session = Session::new(TypingConfig::default());
+        session.set_macros(MacroTable::new([("nghieng", "x")]).unwrap());
+        for ch in "nghieng ".chars() {
+            let _ = session.process_key(KeyInput::Char(ch));
+        }
+        assert_eq!(session.output(), "x");
+        assert!(session.out_buf[1..].iter().all(|byte| *byte == 0));
+        for ch in "nghieng".chars() {
+            let _ = session.process_key(KeyInput::Char(ch));
+        }
+        for _ in 0..6 {
+            let _ = session.process_key(KeyInput::Backspace);
+        }
+        assert!(session.out_buf[1..].iter().all(|byte| *byte == 0));
+    }
 
     #[test]
     fn reset_and_close_zeroize_composition_state() {

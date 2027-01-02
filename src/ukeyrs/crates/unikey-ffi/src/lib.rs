@@ -10,6 +10,7 @@ mod config_store;
 mod error;
 mod handle;
 mod menu_ffi;
+mod user_data;
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
@@ -24,6 +25,7 @@ pub use config_store::UnikeyConfigStoreHandle;
 use error::Status;
 pub use handle::UnikeySessionHandle;
 pub use menu_ffi::{UnikeyMenuSnapshot, UnikeyMenuSnapshotEntry};
+pub use user_data::UnikeyMacro;
 
 const OUTCOME_FLAG_CONSUMED: u32 = 1 << 0;
 const OUTCOME_FLAG_FINALIZE: u32 = 1 << 1;
@@ -42,6 +44,7 @@ const EVENT_KIND_COMPOSITION_REJECTED: u32 = 6;
 const EVENT_KIND_COMMAND: u32 = 7;
 const EVENT_KIND_PASTE: u32 = 8;
 const EVENT_KIND_OTHER: u32 = 9;
+const EVENT_KIND_RESTORE_KEYS: u32 = 10;
 
 const EVENT_FLAG_ALLOWS_COMMIT: u32 = 1 << 0;
 const EVENT_FLAG_AUTO_REPEAT: u32 = 1 << 1;
@@ -121,6 +124,7 @@ fn read_event(ptr: *const UnikeyEvent) -> Result<HostEvent, Status> {
         }),
         EVENT_KIND_PASTE => Ok(HostEvent::Paste),
         EVENT_KIND_OTHER => Ok(HostEvent::Other),
+        EVENT_KIND_RESTORE_KEYS => Ok(HostEvent::RestoreKeys),
         _ => Err(Status::InvalidArgument),
     }
 }
@@ -287,6 +291,40 @@ pub extern "C" fn unikey_session_update_config(
             if !out_revision.is_null() {
                 config::write_u32(out_revision, revision)?;
             }
+            Ok(())
+        })
+    })
+}
+
+/// 利用者定義方式のキーを設定します。10 個の欄を改行で区切った UTF-8 です。不正な場合は以前のキーを保ちます。
+/// Đặt phím cho kiểu gõ tự định nghĩa: mười ô UTF-8 cách nhau bằng ký tự xuống dòng. Nếu không hợp lệ thì giữ bảng phím cũ.
+#[unsafe(no_mangle)]
+pub extern "C" fn unikey_session_set_custom_keys(
+    handle: UnikeySessionHandle,
+    keys_utf8: *const u8,
+    keys_len: usize,
+) -> i32 {
+    ffi_call(|| {
+        let custom = user_data::read_custom_keys(keys_utf8, keys_len)?;
+        handle::with_session(handle, |session| {
+            session.set_custom_method(custom);
+            Ok(())
+        })
+    })
+}
+
+/// 省略入力表を差し替えます。`count` が 0 なら消去します。不正な場合は以前の表を保ちます。
+/// Thay bảng gõ tắt. `count` bằng 0 thì xóa bảng. Nếu không hợp lệ thì giữ bảng cũ.
+#[unsafe(no_mangle)]
+pub extern "C" fn unikey_session_set_macros(
+    handle: UnikeySessionHandle,
+    items: *const UnikeyMacro,
+    count: usize,
+) -> i32 {
+    ffi_call(|| {
+        let macros = user_data::read_macros(items, count)?;
+        handle::with_session(handle, |session| {
+            session.set_macros(macros);
             Ok(())
         })
     })

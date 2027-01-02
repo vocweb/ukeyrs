@@ -1,11 +1,11 @@
 //! 設定スナップショットを RAM に保持し、IPC 改訂番号と監視フォールバックを扱います。
 //! Giữ ảnh chụp cấu hình trong RAM, xử lý bản sửa đổi IPC và theo dõi dự phòng.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use ukeyrs_config::{
     AppConfig, ConfigChannel, ConfigError, ConfigIpcServer, ConfigPaths, ConfigStore,
-    ConfigWarning, ConfigWatch, IpcError, RejectCode, RevisionGate,
+    ConfigVersion, ConfigWatch, IpcError, RejectCode, RevisionGate,
 };
 
 use crate::BridgeError;
@@ -36,9 +36,10 @@ impl Default for ConfigSyncOptions {
 pub struct ConfigRuntime {
     store: ConfigStore,
     channel: Arc<ConfigChannel>,
-    ipc: Option<ConfigIpcServer>,
+    ipc: Arc<Mutex<Option<ConfigIpcServer>>>,
     watch: Option<ConfigWatch>,
     cached: AppConfig,
+    version: ConfigVersion,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -90,21 +91,31 @@ impl ConfigRuntime {
                 Err(error) => return Err(BridgeError::Ipc(error)),
             }
         }
+        let ipc = Arc::new(Mutex::new(ipc));
         let mut watch = None;
         if options.start_watch {
             let gate = Arc::new(RevisionGate::new(cached.revision));
             let watch_channel = Arc::clone(&channel);
+            let watch_ipc = Arc::clone(&ipc);
+            let endpoint = paths.ipc_endpoint();
             // 監視はフォールバック経路であり、利用できなくても IPC で同期を継続します。
             // Theo dõi chỉ là đường dự phòng; không dùng được vẫn tiếp tục đồng bộ qua IPC.
             if let Ok(handle) = ConfigWatch::start(store.clone(), gate, move |outcome| {
-                let recovered = matches!(
-                    outcome.warning,
-                    Some(ConfigWarning::CorruptFileQuarantined { .. })
-                );
-                if recovered {
-                    let _ = watch_channel.apply_recovered(&outcome.config);
-                } else {
+                if !outcome.restarts_revisions() {
                     let _ = watch_channel.apply(&outcome.config);
+                    return;
+                }
+                let _ = watch_channel.apply_recovered(&outcome.config);
+                // ソケットは設定ディレクトリと一緒に消えるため、待ち受けを作り直します。
+                // Socket mất cùng thư mục cấu hình nên phải lắng nghe lại.
+                // 新しいディレクトリの設定が壊れていた場合は警告が置き換わるため、復旧時は常に作り直します。
+                // Nếu cấu hình trong thư mục mới bị hỏng thì cảnh báo khác đi, nên lần phục hồi nào cũng lắng nghe lại.
+                if options.start_ipc
+                    && let Ok(mut server) = watch_ipc.lock()
+                {
+                    drop(server.take());
+                    *server =
+                        ConfigIpcServer::start(endpoint.clone(), Arc::clone(&watch_channel)).ok();
                 }
             }) {
                 watch = Some(handle);
@@ -115,6 +126,7 @@ impl ConfigRuntime {
             channel,
             ipc,
             watch,
+            version: ConfigVersion::initial(&cached),
             cached,
         })
     }
@@ -122,16 +134,19 @@ impl ConfigRuntime {
     /// RAM 上の最新設定を返します。改訂番号が変わった時だけスナップショットを複製します。
     /// Trả cấu hình mới nhất trong RAM; chỉ sao chép ảnh chụp khi bản sửa đổi đổi.
     pub fn refresh(&mut self) -> bool {
-        let revision = self.channel.revision();
-        if revision == self.cached.revision {
+        let Some((version, config)) = self.channel.changed_since(self.version) else {
             return false;
-        }
-        let snapshot = self.channel.snapshot();
-        if snapshot.revision == self.cached.revision {
-            return false;
-        }
-        self.cached = snapshot;
+        };
+        self.version = version;
+        self.cached = config;
         true
+    }
+
+    /// 現在キャッシュ済みの設定の版を返します。
+    /// Trả phiên bản của cấu hình đang cache.
+    #[must_use]
+    pub fn version(&self) -> ConfigVersion {
+        self.version.at(self.cached.revision)
     }
 
     /// 現在キャッシュ済みの設定を返します。
@@ -200,10 +215,7 @@ impl ConfigRuntime {
 
     fn reload_from_store(&mut self) -> Result<(), BridgeError> {
         let outcome = self.store.load()?;
-        let recovered = matches!(
-            outcome.warning,
-            Some(ConfigWarning::CorruptFileQuarantined { .. })
-        );
+        let recovered = outcome.restarts_revisions();
         let result = if recovered {
             self.channel.apply_recovered(&outcome.config)
         } else {
@@ -223,22 +235,26 @@ impl ConfigRuntime {
         Ok(())
     }
 
+    fn stop(&mut self) {
+        // 監視は IPC を作り直すことがあるため、先に止めます。
+        // Bộ theo dõi có thể tạo lại IPC nên phải dừng trước.
+        let _ = self.watch.take();
+        let server = self.ipc.lock().ok().and_then(|mut ipc| ipc.take());
+        if let Some(server) = server {
+            server.shutdown();
+        }
+    }
+
     /// IPC と監視を停止し、RAM チャネルを破棄します。
     /// Dừng IPC và theo dõi rồi hủy kênh RAM.
     pub fn shutdown(mut self) {
-        if let Some(server) = self.ipc.take() {
-            server.shutdown();
-        }
-        let _ = self.watch.take();
+        self.stop();
     }
 }
 
 impl Drop for ConfigRuntime {
     fn drop(&mut self) {
-        if let Some(server) = self.ipc.take() {
-            server.shutdown();
-        }
-        let _ = self.watch.take();
+        self.stop();
     }
 }
 

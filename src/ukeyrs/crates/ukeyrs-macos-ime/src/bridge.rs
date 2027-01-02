@@ -259,7 +259,8 @@ impl BridgeEngine {
     /// Tạo phiên controller mới.
     pub fn create_session(&mut self) -> Result<SessionHandle, BridgeError> {
         self.config.refresh();
-        self.sessions.create(self.config.current())
+        self.sessions
+            .create(self.config.current(), self.config.version())
     }
 
     /// セッションを破棄します。
@@ -511,7 +512,7 @@ impl BridgeEngine {
             })?;
             let session = self.sessions.get_mut(handle)?;
             session.core.update_config(&updated)?;
-            session.applied_revision = updated.revision;
+            session.applied_version = self.config.version();
             session.mode_viet = viet;
             decision.menu_changed = true;
         }
@@ -589,7 +590,7 @@ impl BridgeEngine {
                         session.clear_core_now()?;
                     }
                     session.core.update_config(&updated)?;
-                    session.applied_revision = updated.revision;
+                    session.applied_version = self.config.version();
                     session.mode_viet = viet;
                     decision.composition_generation = session.composition.generation();
                 }
@@ -605,7 +606,7 @@ impl BridgeEngine {
                     .update_config(|config| config.typing_method = method)?;
                 if let Ok(session) = self.sessions.get_mut(handle) {
                     session.core.update_config(&updated)?;
-                    session.applied_revision = updated.revision;
+                    session.applied_version = self.config.version();
                     session.mode_viet = updated.mode.is_vietnamese();
                     decision.mode_viet = session.mode_viet;
                     decision.composition_generation = session.composition.generation();
@@ -618,7 +619,7 @@ impl BridgeEngine {
                     .update_config(|config| config.charset = Charset::UnicodeNfc)?;
                 if let Ok(session) = self.sessions.get_mut(handle) {
                     session.core.update_config(&updated)?;
-                    session.applied_revision = updated.revision;
+                    session.applied_version = self.config.version();
                     decision.mode_viet = session.mode_viet;
                     decision.composition_generation = session.composition.generation();
                 }
@@ -649,8 +650,8 @@ impl BridgeEngine {
         &mut self,
         handle: SessionHandle,
     ) -> Result<(bool, Option<PendingCommit>), BridgeError> {
-        let global_revision = self.config.current().revision;
-        let needs_update = self.sessions.get(handle)?.applied_revision != global_revision;
+        let version = self.config.version();
+        let needs_update = self.sessions.get(handle)?.applied_version != version;
         if !needs_update {
             return Ok((false, None));
         }
@@ -663,7 +664,7 @@ impl BridgeEngine {
             let replacement = session.composition.take_replacement_and_end();
             session.clear_core_now()?;
             session.core.update_config(&new_config)?;
-            session.applied_revision = new_config.revision;
+            session.applied_version = version;
             session.mode_viet = new_viet;
             let text = from_utf8(&buffer[..length])
                 .map_err(|_| BridgeError::Internal)?
@@ -671,7 +672,7 @@ impl BridgeEngine {
             return Ok((true, Some(PendingCommit { text, replacement })));
         }
         session.core.update_config(&new_config)?;
-        session.applied_revision = new_config.revision;
+        session.applied_version = version;
         session.mode_viet = new_viet;
         Ok((true, None))
     }
