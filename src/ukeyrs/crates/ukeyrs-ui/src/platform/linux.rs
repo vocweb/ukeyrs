@@ -4,7 +4,10 @@
 use std::path::Path;
 
 use ukeyrs_config::KeyCombo;
-use ukeyrs_platform::{AppMetadata, PlatformHost, PlatformOutcome, ShortcutCheck, SourceStatus};
+use ukeyrs_platform::{
+    ActivationOutcome, ActivationReason, AppMetadata, PlatformHost, PlatformOutcome, ShortcutCheck,
+    SourceStatus,
+};
 
 use super::build_info;
 use super::{run_command, validate_config_path, validate_https_url};
@@ -18,6 +21,10 @@ impl PlatformHost for LinuxPlatformHost {
         // Fcitx5 ブリッジは M3 で作るため、まだ確認済み状態はありません。
         // Cầu nối Fcitx5 được làm ở M3 nên chưa có trạng thái đã xác minh.
         SourceStatus::Unavailable
+    }
+
+    fn activate_input_source(&self, _reason: ActivationReason) -> ActivationOutcome {
+        ActivationOutcome::Unsupported
     }
 
     fn check_shortcut(&self, _combo: &KeyCombo) -> ShortcutCheck {

@@ -2,10 +2,12 @@
 use crate::{
     dialogs, fixtures,
     parts::*,
-    prefs::METHODS,
+    prefs::{self, METHODS},
     shortcuts::CloseWindow,
     toasts::{self, Toast},
-    tr, trv,
+    tr,
+    trial::{KeysFirst, Trial},
+    trv,
 };
 use gpui_kit::{
     assets::IconName,
@@ -13,7 +15,7 @@ use gpui_kit::{
         ActiveTheme, Disableable, IndexPath, Sizable, StyledExt as _,
         button::{Button, ButtonVariants},
         h_flex,
-        input::{Input, InputEvent, InputState},
+        input::{Backspace, Input, InputEvent, InputState},
         select::{Select, SelectEvent, SelectState},
         table::{Table, TableBody, TableCell, TableHead, TableHeader, TableRow},
         v_flex,
@@ -46,7 +48,7 @@ pub struct CustomMethod {
     base: Entity<Plain>,
     base_ix: usize,
     keys: Vec<Entity<InputState>>,
-    trial: Entity<InputState>,
+    trial: Trial,
     saved: Vec<String>,
 }
 impl CustomMethod {
@@ -101,6 +103,18 @@ impl CustomMethod {
             })
             .collect();
         let trial = cx.new(|cx| InputState::new(window, cx).placeholder(tr("t_try_ph")));
+        cx.subscribe_in(
+            &trial,
+            window,
+            |this: &mut Self, _, event: &InputEvent, window, cx| {
+                // Nhấp ra ngoài ô cũng kết thúc từ, như khi rời ô nhập trong ứng dụng thật.
+                if matches!(event, InputEvent::Blur) {
+                    this.trial.finish_word(window, cx);
+                }
+            },
+        )
+        .detach();
+        let trial = Trial::new(trial);
         // Nút đóng của cửa sổ cũng phải hỏi khi còn thay đổi.
         let this = cx.weak_entity();
         window.on_window_should_close(cx, move |window, cx| {
@@ -145,7 +159,9 @@ impl CustomMethod {
         })
     }
     fn valid(&self, cx: &App) -> bool {
-        (0..MARKS.len()).all(|ix| self.conflict(ix, cx).is_none())
+        // Chỉ lưu bảng phím mà lõi chấp nhận, để kiểu gõ đã lưu luôn dùng được.
+        // コアが受け付けるキー表だけを保存し、保存済みの方式が必ず使えるようにする。
+        unikey_core::CustomMethod::parse(self.values(cx).iter().map(String::as_str)).is_ok()
     }
     fn confirm_key(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
         let Some(other) = self.conflict(ix, cx) else {
@@ -197,6 +213,37 @@ impl CustomMethod {
         toasts::show(Toast::MethodSaved, window, cx);
         cx.notify();
         true
+    }
+    fn trial_field(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let input = self.trial.input.clone();
+        div()
+            .relative()
+            .capture_key_down(cx.listener(|this, event, window, cx| {
+                let keys = this.values(cx);
+                let prefs = prefs::get(cx).clone();
+                if this.trial.key_down(event, &keys, &prefs, window, cx) {
+                    cx.stop_propagation();
+                }
+            }))
+            // Ô nhập nhận Backspace dưới dạng lệnh, nên phải chặn lệnh đó thay vì phím.
+            .capture_action(cx.listener(|this, _: &Backspace, window, cx| {
+                if this.trial.backspace(window, cx) {
+                    cx.stop_propagation();
+                }
+            }))
+            .child(Input::new(&self.trial.input).small())
+            // Đăng ký sau ô nhập nên bộ nhận chữ này được dùng thay bộ nhận chữ mặc định.
+            .child(
+                canvas(
+                    |_, _, _| (),
+                    move |bounds, (), window, cx| {
+                        let focus = input.read(cx).focus_handle(cx);
+                        window.handle_input(&focus, KeysFirst::new(bounds, input), cx);
+                    },
+                )
+                .absolute()
+                .size_full(),
+            )
     }
     /// Hủy hoặc đóng cửa sổ. Còn thay đổi thì hỏi trước.
     fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -290,8 +337,8 @@ impl Render for CustomMethod {
             .child(top)
             .child(table)
             .child(muted(tr("cm_try"), cx).font_semibold())
-            // Ô gõ thử dùng bảng phím đang hiển thị, kể cả khi chưa lưu. Nối với lõi ở CUS-TRY.
-            .child(Input::new(&self.trial).small())
+            // Ô gõ thử dùng bảng phím đang hiển thị, kể cả khi chưa lưu.
+            .child(self.trial_field(cx))
             .child(muted(tr("cm_note"), cx));
         let footer = h_flex()
             .px_5()

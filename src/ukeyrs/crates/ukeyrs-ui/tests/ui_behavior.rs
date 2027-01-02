@@ -14,7 +14,10 @@ use gpui_kit::{
     VisualTestContext, Window, div,
 };
 use ukeyrs_config::{ConfigPaths, KeyCombo};
-use ukeyrs_platform::{AppMetadata, PlatformHost, PlatformOutcome, ShortcutCheck, SourceStatus};
+use ukeyrs_platform::{
+    ActivationOutcome, ActivationReason, AppMetadata, PlatformHost, PlatformOutcome, ShortcutCheck,
+    SourceStatus,
+};
 use ukeyrs_ui::app::{AppState, AppStateInit};
 use ukeyrs_ui::licenses::Licenses;
 use ukeyrs_ui::router::{self, Kind};
@@ -24,6 +27,9 @@ struct MockPlatform;
 impl PlatformHost for MockPlatform {
     fn source_status(&self) -> SourceStatus {
         SourceStatus::Inactive
+    }
+    fn activate_input_source(&self, _: ActivationReason) -> ActivationOutcome {
+        ActivationOutcome::Unsupported
     }
     fn check_shortcut(&self, _: &KeyCombo) -> ShortcutCheck {
         ShortcutCheck::Available

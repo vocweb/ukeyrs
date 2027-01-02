@@ -8,16 +8,25 @@ use std::time::Duration;
 
 use gpui_kit::TestAppContext;
 use ukeyrs_config::{ConfigPaths, KeyCombo, MacroConfig};
-use ukeyrs_platform::{AppMetadata, PlatformHost, PlatformOutcome, ShortcutCheck, SourceStatus};
+use ukeyrs_platform::{
+    ActivationOutcome, ActivationReason, AppMetadata, PlatformHost, PlatformOutcome, ShortcutCheck,
+    SourceStatus,
+};
 
 use ukeyrs_ui::app::{self, AppState, AppStateInit};
 use ukeyrs_ui::bridge;
 use ukeyrs_ui::prefs;
 
+static ACTIVATIONS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
 struct MockPlatform(SourceStatus);
 impl PlatformHost for MockPlatform {
     fn source_status(&self) -> SourceStatus {
         self.0
+    }
+    fn activate_input_source(&self, _: ActivationReason) -> ActivationOutcome {
+        ACTIVATIONS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        ActivationOutcome::Pending
     }
     fn check_shortcut(&self, _: &KeyCombo) -> ShortcutCheck {
         ShortcutCheck::Available
@@ -213,5 +222,50 @@ fn later_save_flushes_pending_language(cx: &mut TestAppContext) {
         assert!(!stored.flexible_marks);
         assert_eq!(stored.ui_language, ukeyrs_config::Language::En);
         gpui_kit::component::set_locale("vi");
+    });
+}
+
+#[gpui_kit::test]
+fn automatic_activation_calls_the_os_once_and_repair_may_follow(cx: &mut TestAppContext) {
+    let calls = || ACTIVATIONS.load(std::sync::atomic::Ordering::SeqCst);
+    let fresh = ActivationReason::FreshInstall;
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        install(cx, SourceStatus::Inactive);
+        assert!(bridge::activate_source(cx, fresh));
+        assert!(!bridge::activate_source(cx, fresh));
+        assert_eq!(
+            calls(),
+            0,
+            "the OS must not be called while App is borrowed"
+        );
+    });
+    cx.run_until_parked();
+    cx.update(|cx| {
+        assert_eq!(calls(), 1);
+        assert_eq!(
+            bridge::activation_outcome(cx),
+            Some(&ActivationOutcome::Pending)
+        );
+        assert!(!cx.global::<prefs::System>().source_active);
+        assert!(!bridge::activate_source(cx, fresh));
+        assert!(bridge::activate_source(cx, ActivationReason::UserRepair));
+    });
+    cx.run_until_parked();
+    assert_eq!(calls(), 2);
+}
+
+#[gpui_kit::test]
+fn turning_macros_off_keeps_the_list_for_later(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        install(cx, SourceStatus::Inactive);
+        let items = vec![("vn".to_string(), "Viet Nam".to_string())];
+        prefs::update(cx, |p| p.macros_on = true);
+        bridge::save_macros(cx, &items).expect("save macros");
+        prefs::update(cx, |p| p.macros_on = false);
+        app::reload_config_from_store(cx);
+        assert!(!app::state(cx).config.macros.enabled);
+        assert_eq!(bridge::load_macros(cx), items);
     });
 }

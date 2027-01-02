@@ -9,7 +9,6 @@ pub mod app;
 pub mod assets;
 pub mod bridge;
 pub mod control_panel;
-pub mod convert;
 pub mod converter;
 pub mod custom_method;
 pub mod dialogs;
@@ -24,6 +23,7 @@ pub mod router;
 pub mod settings;
 pub mod shortcuts;
 pub mod toasts;
+pub mod trial;
 pub mod uninstall;
 pub mod windows;
 
