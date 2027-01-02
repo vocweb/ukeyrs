@@ -44,8 +44,8 @@ UI assets and third-party notices (ukeyrs-ui):
   project's MIT License. Vector assets are generated so the mark does not
   depend on fonts available on the host OS.
 - `unicode-normalization` 0.1.26 (https://github.com/unicode-rs/unicode-normalization),
-  used in `ukeyrs-ui` for NFC/NFD: dual-licensed MIT OR Apache-2.0.
-- Vietnamese charset mapping data (`src/ukeyrs/crates/ukeyrs-ui/assets/charset-mapping.tsv`)
+  used in `unikey-core` for NFC/NFD: dual-licensed MIT OR Apache-2.0.
+- Vietnamese charset mapping data (`src/ukeyrs/crates/unikey-core/src/encoding/table.rs`)
   for TCVN3 (ABC), VNI Windows and VIQR conversion: character mapping facts
   checked against the public comparison chart at
   https://vietunicode.sourceforge.net/charset/ (accessed 2026-12-24). No UniKey,

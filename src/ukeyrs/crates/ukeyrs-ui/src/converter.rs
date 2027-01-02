@@ -23,6 +23,19 @@ use gpui_kit::{
     *,
 };
 use std::ops::Range;
+use unikey_core::{Charset, ConvertOptions};
+
+/// Bảng mã của lõi theo thứ tự trong `CHARSETS`.
+/// `CHARSETS` の順序に対応するコアの文字集合。
+fn charset(index: usize) -> Charset {
+    match index {
+        1 => Charset::Utf8Nfd,
+        2 => Charset::Tcvn3Abc,
+        3 => Charset::VniWindows,
+        4 => Charset::Viqr,
+        _ => Charset::Utf8Nfc,
+    }
+}
 
 /// Kết quả do lõi trả về.
 #[derive(Default)]
@@ -165,7 +178,15 @@ impl Converter {
             .read(cx)
             .selected_index(cx)
             .map_or(0, |index| index.row);
-        let result = crate::convert::convert(&source, from, to, self.strip, self.nfc);
+        let result = unikey_core::convert(
+            &source,
+            charset(from),
+            charset(to),
+            ConvertOptions {
+                strip_marks: self.strip,
+                normalize_nfc: self.nfc,
+            },
+        );
         self.output = Output {
             text: result.text.into(),
             lost: result.lost,

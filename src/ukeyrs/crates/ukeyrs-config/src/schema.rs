@@ -108,6 +108,9 @@ pub enum TypingMethod {
     /// VIQR（M4）。
     /// VIQR (M4).
     Viqr,
+    /// `custom_method` のキーを使う方式（M4）。
+    /// Kiểu dùng các phím trong `custom_method` (M4).
+    Custom,
 }
 
 /// 声調記号の位置スタイルです。

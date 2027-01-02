@@ -136,6 +136,24 @@ fn is_onset(bytes: &[u8]) -> bool {
     ONSETS.contains(&bytes)
 }
 
+/// 母音のない頭子音だけの単語かどうか。`đ` のような略記を復元対象から外すために使います。
+/// Từ chỉ gồm phụ âm đầu hay không, dùng để không khôi phục nhầm cách viết như `đ`.
+#[must_use]
+pub(crate) fn is_bare_onset(slots: &[Slot]) -> bool {
+    let mut onset = [0_u8; 3];
+    let Some(onset) = onset.get_mut(..slots.len()) else {
+        return false;
+    };
+    for (byte, slot) in onset.iter_mut().zip(slots) {
+        *byte = match slot.shape {
+            Shape::None => slot.base,
+            Shape::Stroke => 0x80,
+            _ => return false,
+        };
+    }
+    is_onset(onset)
+}
+
 /// 構造が有効なら有効スロットを 1 つのベトナム語音節として解析します。
 /// Phân tích các ô đang dùng thành một âm tiết tiếng Việt nếu cấu trúc hợp lệ.
 #[must_use]

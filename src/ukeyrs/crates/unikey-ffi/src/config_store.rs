@@ -157,7 +157,7 @@ fn map_ipc_error(error: IpcError) -> Status {
 
 fn warning_code(outcome: &LoadOutcome) -> u32 {
     match &outcome.warning {
-        None => CONFIG_WARNING_NONE,
+        None | Some(ukeyrs_config::ConfigWarning::DirectoryReplaced) => CONFIG_WARNING_NONE,
         Some(ukeyrs_config::ConfigWarning::CorruptFileQuarantined { .. }) => CONFIG_WARNING_CORRUPT,
         Some(ukeyrs_config::ConfigWarning::Migrated { .. }) => CONFIG_WARNING_MIGRATED,
     }
@@ -224,24 +224,21 @@ pub(crate) fn write_u32_optional(ptr: *mut u32, value: u32) -> Result<(), Status
 
 fn typing_method_from_config(method: ConfigTypingMethod) -> TypingMethod {
     match method {
-        // M4 拡張方式は M1 ブリッジでは Telex にフォールバックします。
-        // Kiểu M4 mở rộng quay về Telex trên cầu nối M1.
-        ConfigTypingMethod::Telex | ConfigTypingMethod::SimpleTelex | ConfigTypingMethod::Viqr => {
-            TypingMethod::Telex
-        }
+        ConfigTypingMethod::Telex => TypingMethod::Telex,
         ConfigTypingMethod::Vni => TypingMethod::Vni,
+        ConfigTypingMethod::SimpleTelex => TypingMethod::SimpleTelex,
+        ConfigTypingMethod::Viqr => TypingMethod::Viqr,
+        ConfigTypingMethod::Custom => TypingMethod::Custom,
     }
 }
 
 fn charset_from_config(charset: ConfigCharset) -> Charset {
     match charset {
-        // M4 の出力文字集合は M1 ブリッジでは UTF-8 NFC にフォールバックします。
-        // Bảng mã M4 quay về UTF-8 NFC trên cầu nối M1.
-        ConfigCharset::UnicodeNfc
-        | ConfigCharset::UnicodeNfd
-        | ConfigCharset::Tcvn3Abc
-        | ConfigCharset::VniWindows
-        | ConfigCharset::Viqr => Charset::Utf8Nfc,
+        ConfigCharset::UnicodeNfc => Charset::Utf8Nfc,
+        ConfigCharset::UnicodeNfd => Charset::Utf8Nfd,
+        ConfigCharset::Tcvn3Abc => Charset::Tcvn3Abc,
+        ConfigCharset::VniWindows => Charset::VniWindows,
+        ConfigCharset::Viqr => Charset::Viqr,
     }
 }
 
@@ -380,10 +377,7 @@ pub extern "C" fn unikey_config_store_reload(
     crate::ffi_call(|| {
         with_slot(handle, |slot| {
             let outcome = slot.store.load().map_err(map_config_error)?;
-            let recovered = matches!(
-                outcome.warning,
-                Some(ukeyrs_config::ConfigWarning::CorruptFileQuarantined { .. })
-            );
+            let recovered = outcome.restarts_revisions();
             let result = if recovered {
                 slot.channel.apply_recovered(&outcome.config)
             } else {
@@ -469,10 +463,7 @@ pub extern "C" fn unikey_config_store_start_watch(handle: UnikeyConfigStoreHandl
             let gate = Arc::new(RevisionGate::new(slot.channel.revision()));
             let channel = Arc::clone(&slot.channel);
             let watch = ConfigWatch::start(slot.store.clone(), gate, move |outcome| {
-                let recovered = matches!(
-                    outcome.warning,
-                    Some(ukeyrs_config::ConfigWarning::CorruptFileQuarantined { .. })
-                );
+                let recovered = outcome.restarts_revisions();
                 if recovered {
                     let _ = channel.apply_recovered(&outcome.config);
                 } else {

@@ -52,6 +52,14 @@ struct Outcome {
 }
 
 #[repr(C)]
+struct Macro {
+    abbreviation: *const u8,
+    abbreviation_len: usize,
+    replacement: *const u8,
+    replacement_len: usize,
+}
+
+#[repr(C)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 struct Event {
     struct_size: u32,
@@ -101,6 +109,12 @@ unsafe extern "C" {
         config: *const Config,
         out_revision: *mut u32,
     ) -> i32;
+    safe fn unikey_session_set_custom_keys(
+        handle: Handle,
+        keys_utf8: *const u8,
+        keys_len: usize,
+    ) -> i32;
+    safe fn unikey_session_set_macros(handle: Handle, items: *const Macro, count: usize) -> i32;
     safe fn unikey_session_config_revision(handle: Handle, out_revision: *mut u32) -> i32;
     safe fn unikey_session_process_char(
         handle: Handle,
@@ -815,4 +829,106 @@ fn null_event_and_void_constants_do_not_alias() {
     // An toàn: kiểm tra kiểu c_void không dùng không làm hỏng tính toán bố cục.
     let _ = core::mem::size_of::<*const c_void>();
     let _ = FLAG_MODE_VIET;
+}
+
+fn typed(handle: Handle, text: &str) -> String {
+    let mut outcome = Outcome::default();
+    for ch in text.chars() {
+        assert_eq!(
+            unikey_session_process_char(handle, ch as u32, &mut outcome),
+            STATUS_OK
+        );
+    }
+    let mut buffer = [0_u8; 1536];
+    let mut len = 0;
+    assert_eq!(
+        unikey_session_output_copy(handle, buffer.as_mut_ptr(), buffer.len(), &mut len),
+        STATUS_OK
+    );
+    String::from_utf8(buffer[..len].to_vec()).unwrap()
+}
+
+fn macro_item(abbreviation: &[u8], replacement: &[u8]) -> Macro {
+    Macro {
+        abbreviation: abbreviation.as_ptr(),
+        abbreviation_len: abbreviation.len(),
+        replacement: replacement.as_ptr(),
+        replacement_len: replacement.len(),
+    }
+}
+
+#[test]
+fn custom_keys_and_macros_cross_the_abi_and_bad_input_keeps_the_old_data() {
+    let mut config = default_config();
+    config.method = 5;
+    let mut handle = Handle::default();
+    assert_eq!(unikey_session_create(&config, &mut handle), STATUS_OK);
+    let keys = b"1\n2\n3\n4\n5\naa ee oo\n7\n8\ndd\n0";
+    let set_keys =
+        |bytes: &[u8]| unikey_session_set_custom_keys(handle, bytes.as_ptr(), bytes.len());
+    assert_eq!(set_keys(keys), STATUS_OK);
+    for (bad, status) in [
+        (&b""[..], STATUS_INVALID_CONFIG),
+        (b"1\n1\n3\n4\n5\n6\n7\n8\n9\n0", STATUS_INVALID_CONFIG),
+        (b"\xff", STATUS_INVALID_UNICODE),
+        (&[b'a'; 4096], STATUS_INVALID_ARGUMENT),
+    ] {
+        assert_eq!(set_keys(bad), status);
+    }
+    assert_eq!(
+        unikey_session_set_custom_keys(handle, std::ptr::null(), 4),
+        STATUS_NULL_POINTER
+    );
+    assert_eq!(typed(handle, "tieeng1"), "tiếng");
+
+    let items = [
+        macro_item(b"vn", "Việt Nam".as_bytes()),
+        macro_item(b"x", b""),
+    ];
+    let set = |items: &[Macro]| unikey_session_set_macros(handle, items.as_ptr(), items.len());
+    assert_eq!(set(&items), STATUS_OK);
+    assert_eq!(set(&[macro_item(b"", b"x")]), STATUS_INVALID_CONFIG);
+    assert_eq!(set(&[macro_item(b"\xff", b"x")]), STATUS_INVALID_UNICODE);
+    assert_eq!(
+        unikey_session_set_macros(handle, std::ptr::null(), 1),
+        STATUS_NULL_POINTER
+    );
+    assert_eq!(
+        unikey_session_set_macros(handle, items.as_ptr(), 257),
+        STATUS_INVALID_CONFIG
+    );
+    assert_eq!(unikey_session_reset(handle), STATUS_OK);
+    assert_eq!(typed(handle, "vn "), "Việt Nam");
+    assert_eq!(
+        unikey_session_set_macros(handle, std::ptr::null(), 0),
+        STATUS_OK
+    );
+    assert_eq!(typed(handle, "vn "), "vn");
+
+    assert_eq!(unikey_session_destroy(handle), STATUS_OK);
+    assert_eq!(set_keys(keys), STATUS_STALE_HANDLE);
+    assert_eq!(set(&items), STATUS_STALE_HANDLE);
+}
+
+#[test]
+fn restore_keys_event_returns_the_typed_word() {
+    let mut handle = Handle::default();
+    assert_eq!(
+        unikey_session_create(&default_config(), &mut handle),
+        STATUS_OK
+    );
+    assert_eq!(typed(handle, "text"), "tẽt");
+    let event = Event {
+        struct_size: size_of::<Event>() as u32,
+        kind: 10,
+        ..Event::default()
+    };
+    let mut outcome = Outcome::default();
+    assert_eq!(
+        unikey_session_process_event(handle, &event, &mut outcome),
+        STATUS_OK
+    );
+    assert_eq!(outcome.flags & FLAG_COMPOSING, FLAG_COMPOSING);
+    assert_eq!(typed(handle, ""), "text");
+    assert_eq!(unikey_session_destroy(handle), STATUS_OK);
 }

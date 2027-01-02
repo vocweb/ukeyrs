@@ -368,10 +368,6 @@ impl MenuSpec {
         }));
         nodes.push(MenuNode::Separator);
 
-        let method_telex_checked = matches!(
-            config.typing_method,
-            TypingMethod::Telex | TypingMethod::SimpleTelex | TypingMethod::Viqr
-        );
         nodes.push(MenuNode::Item(MenuEntry {
             action: MenuEntryAction::Action(MenuAction::MethodTelex),
             label_key: "input_menu.input_method",
@@ -382,7 +378,7 @@ impl MenuSpec {
                 MenuEntry {
                     action: MenuEntryAction::Action(MenuAction::MethodTelex),
                     label_key: "input_method.telex",
-                    check: checked_if(method_telex_checked),
+                    check: checked_if(config.typing_method == TypingMethod::Telex),
                     shortcut: None,
                     enabled: true,
                     submenu: Vec::new(),

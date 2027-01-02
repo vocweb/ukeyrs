@@ -9,7 +9,7 @@ use std::process::ExitCode;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
-use unikey_core::{KeyInput, Session, TypingConfig, TypingMethod};
+use unikey_core::{Charset, KeyInput, MAX_MACROS, MacroTable, Session, TypingConfig, TypingMethod};
 
 static ALLOCS: AtomicUsize = AtomicUsize::new(0);
 static DEALLOCS: AtomicUsize = AtomicUsize::new(0);
@@ -120,9 +120,9 @@ fn ffi_config(method: TypingMethod) -> FfiConfig {
     }
 }
 
-fn build_script(method: TypingMethod) -> Vec<KeyInput> {
-    let words: &[&str] = match method {
-        TypingMethod::Telex => &[
+fn build_script(vni: bool) -> Vec<KeyInput> {
+    let words: &[&str] = match vni {
+        false => &[
             "dduocwj ",
             "tieengs ",
             "Vieejt! ",
@@ -134,7 +134,7 @@ fn build_script(method: TypingMethod) -> Vec<KeyInput> {
             "khuyus ",
             "tieengs",
         ],
-        TypingMethod::Vni => &[
+        true => &[
             "d9u0c75 ",
             "tie6ng1 ",
             "Vie6t5! ",
@@ -223,16 +223,30 @@ impl Stat {
     }
 }
 
-fn measure_core(config: TypingConfig, keys: &[KeyInput]) -> Stat {
+/// 復元・旧文字集合・満杯の省略入力表を同時に使う最も重い構成です。
+/// Cấu hình nặng nhất: tự khôi phục, bảng mã cũ và bảng gõ tắt đầy.
+fn extended_session() -> Session {
+    let mut session = Session::new(TypingConfig {
+        charset: Charset::Viqr,
+        auto_restore: true,
+        ..TypingConfig::default()
+    });
+    let keys: Vec<String> = (0..MAX_MACROS).map(|index| format!("zz{index}")).collect();
+    let table = MacroTable::new(keys.iter().map(|key| (key.as_str(), "Việt Nam")));
+    session.set_macros(table.unwrap_or_default());
+    session
+}
+
+fn measure_core(create: impl Fn() -> Session, keys: &[KeyInput]) -> Stat {
     // ウォームアップを計測前に済ませ、計測区間の割り当てを数えます。
     // Chạy làm nóng trước khi đo và đếm cấp phát trong đoạn đo.
-    let mut warm = Session::new(config);
+    let mut warm = create();
     for key in keys.iter().take(200) {
         let out = warm.process_key(*key);
         black_box(&out);
     }
     drop(warm);
-    let mut session = Session::new(config);
+    let mut session = create();
     let mut samples = Vec::with_capacity(keys.len());
     ALLOCS.store(0, Ordering::SeqCst);
     DEALLOCS.store(0, Ordering::SeqCst);
@@ -330,22 +344,25 @@ fn main() -> ExitCode {
         }
     };
     let overhead = measure_overhead(20_000);
-    let telex_keys = build_script(TypingMethod::Telex);
-    let vni_keys = build_script(TypingMethod::Vni);
+    let telex_keys = build_script(false);
+    let vni_keys = build_script(true);
     let telex_config = TypingConfig::default();
     let vni_config = TypingConfig {
         method: TypingMethod::Vni,
         ..TypingConfig::default()
     };
-    let telex = measure_core(telex_config, &telex_keys);
-    let vni = measure_core(vni_config, &vni_keys);
+    let telex = measure_core(|| Session::new(telex_config), &telex_keys);
+    let vni = measure_core(|| Session::new(vni_config), &vni_keys);
+    let extended = measure_core(extended_session, &telex_keys);
     let (ffi_telex, ffi_telex_status) = measure_ffi(ffi_config(TypingMethod::Telex), &telex_keys);
     let (ffi_vni, ffi_vni_status) = measure_ffi(ffi_config(TypingMethod::Vni), &vni_keys);
     let target_ns = 100_000_u64;
     let core_ok = telex.p99 < target_ns
         && vni.p99 < target_ns
+        && extended.p99 < target_ns
         && telex.allocations == 0
-        && vni.allocations == 0;
+        && vni.allocations == 0
+        && extended.allocations == 0;
     let ffi_ok = ffi_telex_status == 0 && ffi_vni_status == 0;
     let report = serde_json::json!({
         "schema_version": 1,
@@ -380,6 +397,17 @@ fn main() -> ExitCode {
                 "allocations_after_init": vni.allocations,
                 "deallocations_after_init": vni.deallocations,
                 "passed": vni.p99 < target_ns && vni.allocations == 0,
+            },
+            "extended": {
+                "keys": extended.keys,
+                "p50_us": Stat::us(extended.p50),
+                "p95_us": Stat::us(extended.p95),
+                "p99_us": Stat::us(extended.p99),
+                "max_us": Stat::us(extended.max),
+                "mean_us": extended.mean / 1000.0,
+                "allocations_after_init": extended.allocations,
+                "deallocations_after_init": extended.deallocations,
+                "passed": extended.p99 < target_ns && extended.allocations == 0,
             },
         },
         "ffi": {
@@ -426,7 +454,7 @@ fn main() -> ExitCode {
         }
     }
     println!(
-        "bench core telex p50={:.3}us p95={:.3}us p99={:.3}us alloc={} | vni p50={:.3}us p95={:.3}us p99={:.3}us alloc={} | overhead_p99={:.3}us | ffi telex_p99={:.3}us vni_p99={:.3}us",
+        "bench core telex p50={:.3}us p95={:.3}us p99={:.3}us alloc={} | vni p50={:.3}us p95={:.3}us p99={:.3}us alloc={} | extended p99={:.3}us alloc={} | overhead_p99={:.3}us | ffi telex_p99={:.3}us vni_p99={:.3}us",
         Stat::us(telex.p50),
         Stat::us(telex.p95),
         Stat::us(telex.p99),
@@ -435,6 +463,8 @@ fn main() -> ExitCode {
         Stat::us(vni.p95),
         Stat::us(vni.p99),
         vni.allocations,
+        Stat::us(extended.p99),
+        extended.allocations,
         Stat::us(overhead.p99),
         Stat::us(ffi_telex.p99),
         Stat::us(ffi_vni.p99)

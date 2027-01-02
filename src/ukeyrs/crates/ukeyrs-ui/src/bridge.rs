@@ -6,7 +6,7 @@ use gpui_kit::*;
 use ukeyrs_config::{
     AppConfig, Charset, CustomMethodConfig, InputMode, KeyCombo, Language, ToneStyle, TypingMethod,
 };
-use ukeyrs_platform::SourceStatus;
+use ukeyrs_platform::{Activation, ActivationOutcome, ActivationReason, SourceStatus};
 
 use crate::app::{self, AppState};
 use crate::prefs::{EXTENDED_APPROVED, Extended, Prefs, System};
@@ -66,6 +66,42 @@ pub fn install(cx: &mut App) {
     cx.set_global(PendingSave::default());
     router::init(cx);
     crate::shortcuts::init(cx);
+}
+
+#[derive(Default)]
+struct SourceActivation(Activation);
+impl Global for SourceActivation {}
+
+/// Yêu cầu hệ điều hành kích hoạt UKeyRs nếu quy tắc cho phép, rồi đọc lại trạng thái nguồn.
+/// Trả `false` khi không được phép thử.
+/// 規則が許す場合だけ OS に UKeyRs の有効化を求め、ソース状態を読み直す。試せない場合は `false` を返す。
+pub fn activate_source(cx: &mut App, reason: ActivationReason) -> bool {
+    let platform = app::state(cx).platform.clone();
+    let status = platform.source_status();
+    let activation = cx.default_global::<SourceActivation>();
+    let Some(ticket) = activation.0.begin(reason, status) else {
+        return false;
+    };
+    // Đổi nguồn có thể gọi lại GPUI ngay lập tức, nên không được giữ `App` khi gọi hệ điều hành.
+    // ソースの変更は GPUI を即座に呼び戻し得るため、OS を呼ぶ間は `App` を借用しない。
+    cx.spawn(async move |cx| {
+        let outcome = platform.activate_input_source(reason);
+        cx.update(|cx| {
+            cx.default_global::<SourceActivation>()
+                .0
+                .finish(ticket, outcome);
+            sync_from_app(cx);
+        });
+    })
+    .detach();
+    true
+}
+
+/// Kết quả của lần kích hoạt gần nhất.
+/// 直近の有効化の結果。
+#[must_use]
+pub fn activation_outcome(cx: &App) -> Option<&ActivationOutcome> {
+    cx.try_global::<SourceActivation>()?.0.outcome()
 }
 
 /// Đồng bộ lại Prefs/System khi cấu hình hoặc trạng thái nguồn thay đổi.
@@ -217,6 +253,7 @@ fn prefs_from_config(config: &AppConfig) -> Prefs {
         TypingMethod::Vni => 1,
         TypingMethod::SimpleTelex => 2,
         TypingMethod::Viqr => 3,
+        TypingMethod::Custom => 4,
     };
     let charset = match config.charset {
         Charset::UnicodeNfc => 0,
@@ -305,6 +342,7 @@ fn apply_prefs(config: &mut AppConfig, prefs: &Prefs) {
         1 => TypingMethod::Vni,
         2 => TypingMethod::SimpleTelex,
         3 => TypingMethod::Viqr,
+        4 => TypingMethod::Custom,
         _ => TypingMethod::Telex,
     };
     config.charset = match prefs.charset {
@@ -769,8 +807,12 @@ pub fn watch_activation(cx: &mut App) {
         loop {
             while let Ok(target) = receiver.try_recv() {
                 cx.update(|cx| {
+                    let fresh = ukeyrs_config::take_install_request(&app::state(cx).paths);
                     app::reload_config_from_store(cx);
                     sync_from_app(cx);
+                    if fresh {
+                        activate_source(cx, ActivationReason::FreshInstall);
+                    }
                     match target.as_deref().and_then(StartupTarget::parse) {
                         Some(target) => open_startup_target(cx, target),
                         None => router::open(Kind::ControlPanel, cx),

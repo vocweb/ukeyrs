@@ -42,10 +42,22 @@ extern "C" {
 /* Giá trị kiểu gõ đầu vào. */
 #define UNIKEY_METHOD_TELEX 1u
 #define UNIKEY_METHOD_VNI 2u
+#define UNIKEY_METHOD_SIMPLE_TELEX 3u
+#define UNIKEY_METHOD_VIQR 4u
+#define UNIKEY_METHOD_CUSTOM 5u
 
-/* 出力文字集合の値です。M1 は UTF-8 NFC のみ対応します。 */
-/* Giá trị bảng mã đầu ra. M1 chỉ hỗ trợ UTF-8 NFC. */
+/* 出力文字集合の値です。どの値でも出力は UTF-8 です。 */
+/* Giá trị bảng mã đầu ra. Với mọi giá trị, đầu ra luôn là UTF-8. */
 #define UNIKEY_CHARSET_UTF8_NFC 1u
+#define UNIKEY_CHARSET_UTF8_NFD 2u
+#define UNIKEY_CHARSET_TCVN3 3u
+#define UNIKEY_CHARSET_VNI_WINDOWS 4u
+#define UNIKEY_CHARSET_VIQR 5u
+
+/* 省略入力表の上限と、1 回の出力の最大 UTF-8 バイト数です。 */
+/* Giới hạn bảng gõ tắt và số byte UTF-8 tối đa của một lần xuất. */
+#define UNIKEY_MAX_MACROS 256u
+#define UNIKEY_MAX_OUTPUT_BYTES 1536u
 
 /* C ABI のステータスコードです。 */
 /* Mã trạng thái C ABI. */
@@ -99,6 +111,7 @@ extern "C" {
 #define UNIKEY_EVENT_COMMAND 7u
 #define UNIKEY_EVENT_PASTE 8u
 #define UNIKEY_EVENT_OTHER 9u
+#define UNIKEY_EVENT_RESTORE_KEYS 10u
 
 /* イベントフラグのビットです。 */
 /* Các bit cờ sự kiện. */
@@ -260,6 +273,25 @@ int32_t unikey_session_reset(UnikeySessionHandle handle);
 /* Cập nhật cấu hình khi giữ văn bản đang sở hữu và trả về phiên bản. */
 int32_t unikey_session_update_config(UnikeySessionHandle handle, const UnikeyConfig *config,
                                      uint32_t *out_revision);
+
+/* 省略入力 1 件です。文字列は NUL 終端不要で、呼び出し中だけ参照されます。 */
+/* Một mục gõ tắt. Chuỗi không cần kết thúc NUL và chỉ được đọc trong lúc gọi. */
+typedef struct UnikeyMacro {
+    const uint8_t *abbreviation;
+    size_t abbreviation_len;
+    const uint8_t *replacement;
+    size_t replacement_len;
+} UnikeyMacro;
+
+/* UNIKEY_METHOD_CUSTOM の 10 個のキー欄を改行区切りで設定します。 */
+/* Đặt mười ô phím của UNIKEY_METHOD_CUSTOM, cách nhau bằng ký tự xuống dòng. */
+int32_t unikey_session_set_custom_keys(UnikeySessionHandle handle, const uint8_t *keys_utf8,
+                                       size_t keys_len);
+
+/* 省略入力表を差し替えます。count が 0 なら消去します。 */
+/* Thay bảng gõ tắt. count bằng 0 thì xóa bảng. */
+int32_t unikey_session_set_macros(UnikeySessionHandle handle, const UnikeyMacro *items,
+                                  size_t count);
 
 /* 設定リビジョンを取得します。 */
 /* Lấy phiên bản cấu hình. */

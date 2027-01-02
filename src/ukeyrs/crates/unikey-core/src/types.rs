@@ -13,8 +13,8 @@ pub enum KeyInput {
     Backspace,
 }
 
-/// M1 エンジンが対応する入力方式です。
-/// Kiểu gõ được bộ máy M1 hỗ trợ.
+/// エンジンが対応する入力方式です。
+/// Kiểu gõ được bộ máy hỗ trợ.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 pub enum TypingMethod {
@@ -24,6 +24,15 @@ pub enum TypingMethod {
     /// VNI の数字規則です。
     /// Quy tắc số VNI.
     Vni = 2,
+    /// 単独の `w` を `ư` にしない Telex です。
+    /// Telex không đổi `w` đứng riêng thành `ư`.
+    SimpleTelex = 3,
+    /// RFC 1456 の記号キーです。
+    /// Các phím dấu theo RFC 1456.
+    Viqr = 4,
+    /// 利用者が割り当てた記号キーです。
+    /// Các phím dấu do người dùng tự gán.
+    Custom = 5,
 }
 
 impl TypingMethod {
@@ -34,6 +43,9 @@ impl TypingMethod {
         match value {
             1 => Some(Self::Telex),
             2 => Some(Self::Vni),
+            3 => Some(Self::SimpleTelex),
+            4 => Some(Self::Viqr),
+            5 => Some(Self::Custom),
             _ => None,
         }
     }
@@ -54,6 +66,18 @@ pub enum Charset {
     /// NFC で合成済みのベトナム語文字を使う UTF-8 です。
     /// UTF-8 dùng ký tự tiếng Việt dựng sẵn NFC.
     Utf8Nfc = 1,
+    /// 基本文字と結合記号に分解する NFD です。
+    /// NFD tách chữ gốc và dấu tổ hợp.
+    Utf8Nfd = 2,
+    /// TCVN3 (ABC)。
+    /// TCVN3 (ABC).
+    Tcvn3Abc = 3,
+    /// VNI Windows。入力方式の VNI とは別物です。
+    /// VNI Windows, không phải kiểu gõ VNI.
+    VniWindows = 4,
+    /// ASCII 記号で表す VIQR です。
+    /// VIQR biểu diễn dấu bằng ký hiệu ASCII.
+    Viqr = 5,
 }
 
 impl Charset {
@@ -63,6 +87,10 @@ impl Charset {
     pub const fn from_abi(value: u32) -> Option<Self> {
         match value {
             1 => Some(Self::Utf8Nfc),
+            2 => Some(Self::Utf8Nfd),
+            3 => Some(Self::Tcvn3Abc),
+            4 => Some(Self::VniWindows),
+            5 => Some(Self::Viqr),
             _ => None,
         }
     }

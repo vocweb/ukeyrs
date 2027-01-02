@@ -192,7 +192,34 @@ enum IpcResponse {
 /// Giữ cấu hình hiện tại trong RAM và chỉ áp dụng bản sửa đổi mới hơn.
 #[derive(Debug)]
 pub struct ConfigChannel {
-    current: Mutex<AppConfig>,
+    current: Mutex<(ConfigVersion, AppConfig)>,
+}
+
+/// 適用済み設定の版です。復旧後は改訂番号が重複し得るため、数え直した回数も含めます。
+/// Phiên bản cấu hình đã áp dụng. Sau khi phục hồi, số bản sửa đổi có thể trùng nên phải kèm số lần đếm lại.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ConfigVersion {
+    restarts: u64,
+    revision: u64,
+}
+
+impl ConfigVersion {
+    /// 読み込んだ直後の設定の版を作ります。
+    /// Tạo phiên bản cho cấu hình vừa đọc lúc khởi động.
+    #[must_use]
+    pub const fn initial(config: &AppConfig) -> Self {
+        Self {
+            restarts: 0,
+            revision: config.revision,
+        }
+    }
+
+    /// 同じ系列の中で改訂番号だけを進めます。
+    /// Chỉ đổi số bản sửa đổi trong cùng một lượt đếm.
+    #[must_use]
+    pub const fn at(self, revision: u64) -> Self {
+        Self { revision, ..self }
+    }
 }
 
 impl ConfigChannel {
@@ -201,7 +228,7 @@ impl ConfigChannel {
     #[must_use]
     pub fn new(initial: AppConfig) -> Self {
         Self {
-            current: Mutex::new(initial),
+            current: Mutex::new((ConfigVersion::initial(&initial), initial)),
         }
     }
 
@@ -210,9 +237,20 @@ impl ConfigChannel {
     #[must_use]
     pub fn snapshot(&self) -> AppConfig {
         match self.current.lock() {
-            Ok(guard) => guard.clone(),
-            Err(poisoned) => poisoned.into_inner().clone(),
+            Ok(guard) => guard.1.clone(),
+            Err(poisoned) => poisoned.into_inner().1.clone(),
         }
+    }
+
+    /// `seen` と版が異なる場合だけ、現在の設定を版と一緒に返します。
+    /// Chỉ trả cấu hình hiện tại kèm phiên bản khi nó khác `seen`.
+    #[must_use]
+    pub fn changed_since(&self, seen: ConfigVersion) -> Option<(ConfigVersion, AppConfig)> {
+        let guard = match self.current.lock() {
+            Ok(guard) => guard,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        (guard.0 != seen).then(|| guard.clone())
     }
 
     /// 現在の改訂番号を返します。
@@ -220,8 +258,8 @@ impl ConfigChannel {
     #[must_use]
     pub fn revision(&self) -> u64 {
         match self.current.lock() {
-            Ok(guard) => guard.revision,
-            Err(poisoned) => poisoned.into_inner().revision,
+            Ok(guard) => guard.1.revision,
+            Err(poisoned) => poisoned.into_inner().1.revision,
         }
     }
 
@@ -240,7 +278,16 @@ impl ConfigChannel {
             Ok(guard) => guard,
             Err(poisoned) => poisoned.into_inner(),
         };
-        *guard = incoming.clone();
+        if guard.1 != *incoming {
+            let restarts = guard.0.restarts + 1;
+            *guard = (
+                ConfigVersion {
+                    restarts,
+                    revision: incoming.revision,
+                },
+                incoming.clone(),
+            );
+        }
         Ok(incoming.revision)
     }
 
@@ -259,10 +306,10 @@ impl ConfigChannel {
             Ok(guard) => guard,
             Err(poisoned) => poisoned.into_inner(),
         };
-        if incoming.revision <= guard.revision {
+        if incoming.revision <= guard.1.revision {
             return Err(RejectCode::StaleRevision);
         }
-        *guard = incoming.clone();
+        *guard = (guard.0.at(incoming.revision), incoming.clone());
         Ok(incoming.revision)
     }
 }

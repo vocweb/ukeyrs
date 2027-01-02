@@ -7,7 +7,9 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-notify = "=9.0.0"
+# FSEvents は共有の fseventsd を経由し、負荷時に 1 分以上遅れるため、macOS では kqueue で直接監視する。
+# FSEvents đi qua fseventsd dùng chung và có thể trễ hơn một phút khi máy tải nặng, nên macOS theo dõi trực tiếp bằng kqueue.
+notify = { version = "=9.0.0", default-features = false, features = ["macos_kqueue"] }
 serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = "=1.0.150"
 

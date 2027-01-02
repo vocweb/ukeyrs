@@ -3,7 +3,7 @@
 
 use core::hint::black_box;
 
-use crate::history::Slot;
+use crate::history::{RawKey, Slot};
 
 /// バイトスライスをゼロで上書きします。
 /// Ghi đè một lát byte bằng số không.
@@ -34,6 +34,13 @@ pub(crate) fn clear_slots(slots: &mut [Slot], len: usize) {
     // 消去を最適化器に観測可能なまま残します。
     // Giữ thao tác xóa để trình tối ưu không loại bỏ.
     black_box(&slots[..used]);
+}
+
+/// 保持した生キーを空の値で上書きします。
+/// Ghi đè các phím gốc đã giữ bằng giá trị rỗng.
+pub(crate) fn clear_raw_keys(keys: &mut [RawKey]) {
+    keys.fill(RawKey::EMPTY);
+    black_box(&*keys);
 }
 
 #[cfg(test)]

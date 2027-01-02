@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use ukeyrs_config::AppConfig;
+use ukeyrs_config::{AppConfig, ConfigVersion};
 
 use crate::BridgeError;
 use crate::client_guard::ClientGuard;
@@ -37,9 +37,9 @@ pub struct BridgeSession {
     /// marked text の所有状態。
     /// Trạng thái sở hữu marked text.
     pub composition: Composition,
-    /// コアへ反映済みの設定改訂番号。
-    /// Bản sửa đổi cấu hình đã áp dụng vào lõi.
-    pub applied_revision: u64,
+    /// コアへ反映済みの設定の版。
+    /// Phiên bản cấu hình đã áp dụng vào lõi.
+    pub applied_version: ConfigVersion,
     /// 現在のベトナム語モード。
     /// Chế độ tiếng Việt hiện tại.
     pub mode_viet: bool,
@@ -49,14 +49,18 @@ pub struct BridgeSession {
 }
 
 impl BridgeSession {
-    fn new(handle: SessionHandle, config: &AppConfig) -> Result<Self, BridgeError> {
+    fn new(
+        handle: SessionHandle,
+        config: &AppConfig,
+        version: ConfigVersion,
+    ) -> Result<Self, BridgeError> {
         let core = CoreSession::create(config)?;
         Ok(Self {
             handle,
             core,
             guard: ClientGuard::default(),
             composition: Composition::new(),
-            applied_revision: config.revision,
+            applied_version: version,
             mode_viet: config.mode.is_vietnamese(),
             supports_unicode: true,
         })
@@ -102,7 +106,11 @@ impl SessionRegistry {
 
     /// 新しいセッションを作成してハンドルを返します。
     /// Tạo phiên mới và trả handle.
-    pub fn create(&mut self, config: &AppConfig) -> Result<SessionHandle, BridgeError> {
+    pub fn create(
+        &mut self,
+        config: &AppConfig,
+        version: ConfigVersion,
+    ) -> Result<SessionHandle, BridgeError> {
         let id = self.next_id;
         self.next_id = self.next_id.wrapping_add(1);
         if self.next_id == 0 {
@@ -114,7 +122,7 @@ impl SessionRegistry {
             self.next_generation = 1;
         }
         let handle = SessionHandle { id, generation };
-        let session = BridgeSession::new(handle, config)?;
+        let session = BridgeSession::new(handle, config, version)?;
         self.entries.insert(id, session);
         Ok(handle)
     }
@@ -175,8 +183,12 @@ mod tests {
     fn stale_handle_is_rejected_without_touching_registry() {
         let mut registry = SessionRegistry::new();
         let config = AppConfig::default();
-        let first = registry.create(&config).unwrap();
-        let second = registry.create(&config).unwrap();
+        let first = registry
+            .create(&config, ConfigVersion::initial(&config))
+            .unwrap();
+        let second = registry
+            .create(&config, ConfigVersion::initial(&config))
+            .unwrap();
         assert_ne!(first.id, second.id);
         assert_ne!(first.generation, second.generation);
         registry.destroy(first).unwrap();

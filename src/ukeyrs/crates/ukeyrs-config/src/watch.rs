@@ -4,9 +4,8 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use notify::{RecommendedWatcher, RecursiveMode, Watcher};
-
-use crate::store::{ConfigError, ConfigStore, LoadOutcome};
+use crate::dir_watch::DirWatch;
+use crate::store::{ConfigError, ConfigStore, ConfigWarning, LoadOutcome};
 
 /// 改訂番号が単調増加する場合だけ受け入れるゲートです。
 /// Cổng chỉ chấp nhận khi bản sửa đổi tăng đơn điệu.
@@ -62,7 +61,7 @@ impl RevisionGate {
 /// 生きたファイル監視ハンドルで、破棄すると監視を停止します。
 /// Handle theo dõi tệp đang sống, bị dừng khi bỏ đối tượng.
 pub struct ConfigWatch {
-    _watcher: RecommendedWatcher,
+    _watch: DirWatch,
 }
 
 impl ConfigWatch {
@@ -76,45 +75,21 @@ impl ConfigWatch {
     where
         F: Fn(LoadOutcome) + Send + 'static,
     {
-        store.paths().ensure_dir()?;
-        let watch_dir = store.paths().config_dir().to_path_buf();
-        let watched_dir = watch_dir.clone();
-        let mut watcher =
-            notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
-                let Ok(event) = event else {
-                    return;
-                };
-                if event.kind.is_access() || event.kind.is_other() {
-                    return;
-                }
-                // 監視ディレクトリ配下のイベント時だけ再読み込みします。
-                // Chỉ đọc lại khi có sự kiện trong thư mục cấu hình được theo dõi.
-                if !event.paths.is_empty()
-                    && !event.paths.iter().any(|path| {
-                        path.parent() == Some(watched_dir.as_path())
-                            || path == &watched_dir
-                            || path.starts_with(&watched_dir)
-                    })
-                {
-                    return;
-                }
-                let Ok(outcome) = store.load() else {
-                    return;
-                };
-                if matches!(
-                    outcome.warning,
-                    Some(crate::store::ConfigWarning::CorruptFileQuarantined { .. })
-                ) {
-                    gate.reset(outcome.config.revision);
-                    on_change(outcome);
-                } else if gate.accept(outcome.config.revision) {
-                    on_change(outcome);
-                }
-            })
-            .map_err(|error| ConfigError::Io(std::io::Error::other(error)))?;
-        watcher
-            .watch(&watch_dir, RecursiveMode::NonRecursive)
-            .map_err(|error| ConfigError::Io(std::io::Error::other(error)))?;
-        Ok(Self { _watcher: watcher })
+        let paths = store.paths().clone();
+        let watch = DirWatch::start(paths, move |replaced| {
+            let Ok(mut outcome) = store.load() else {
+                return;
+            };
+            if replaced && !outcome.restarts_revisions() {
+                outcome.warning = Some(ConfigWarning::DirectoryReplaced);
+            }
+            if outcome.restarts_revisions() {
+                gate.reset(outcome.config.revision);
+                on_change(outcome);
+            } else if gate.accept(outcome.config.revision) {
+                on_change(outcome);
+            }
+        })?;
+        Ok(Self { _watch: watch })
     }
 }

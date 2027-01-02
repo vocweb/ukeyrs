@@ -6,9 +6,9 @@ use ukeyrs_config::{AppConfig, Charset, InputMode, ToneStyle, TypingMethod};
 use crate::BridgeError;
 use crate::event_mapper::HostCommandKind;
 
-/// 決定テキストの最大 UTF-8 バイト数です。
-/// Số byte UTF-8 tối đa của văn bản trong quyết định.
-pub const MAX_DECISION_TEXT: usize = 1024;
+/// 決定テキストの最大 UTF-8 バイト数です。コアの `MAX_OUTPUT_BYTES` と一致させます。
+/// Số byte UTF-8 tối đa của văn bản trong quyết định, khớp `MAX_OUTPUT_BYTES` của lõi.
+pub const MAX_DECISION_TEXT: usize = 1536;
 
 /// unikey-ffi の設定レイアウトと一致させた生構造体です。
 /// Cấu trúc thô khớp bố cục cấu hình của unikey-ffi.
@@ -33,15 +33,18 @@ impl RawConfig {
     #[must_use]
     pub fn from_app(app: &AppConfig) -> Self {
         let method = match app.typing_method {
+            TypingMethod::Telex => 1,
             TypingMethod::Vni => 2,
-            TypingMethod::Telex | TypingMethod::SimpleTelex | TypingMethod::Viqr => 1,
+            TypingMethod::SimpleTelex => 3,
+            TypingMethod::Viqr => 4,
+            TypingMethod::Custom => 5,
         };
         let charset = match app.charset {
-            Charset::UnicodeNfc
-            | Charset::UnicodeNfd
-            | Charset::Tcvn3Abc
-            | Charset::VniWindows
-            | Charset::Viqr => 1,
+            Charset::UnicodeNfc => 1,
+            Charset::UnicodeNfd => 2,
+            Charset::Tcvn3Abc => 3,
+            Charset::VniWindows => 4,
+            Charset::Viqr => 5,
         };
         Self {
             struct_size: core::mem::size_of::<Self>() as u32,
@@ -234,6 +237,16 @@ struct RawHandle {
     opaque: u64,
 }
 
+/// unikey-ffi の省略入力項目レイアウトです。
+/// Bố cục mục gõ tắt của unikey-ffi.
+#[repr(C)]
+struct RawMacro {
+    abbreviation: *const u8,
+    abbreviation_len: usize,
+    replacement: *const u8,
+    replacement_len: usize,
+}
+
 // 安全性: これらのシンボルは unikey-ffi が C ABI v1 として公開しており、レイアウトは
 // ヘッダーおよび unikey-ffi の C ハーネスと一致させています。
 // An toàn: các ký hiệu này do unikey-ffi công bố theo C ABI v1, bố cục khớp header
@@ -247,6 +260,16 @@ unsafe extern "C" {
         handle: RawHandle,
         config: *const RawConfig,
         out_revision: *mut u32,
+    ) -> i32;
+    safe fn unikey_session_set_custom_keys(
+        handle: RawHandle,
+        keys_utf8: *const u8,
+        keys_len: usize,
+    ) -> i32;
+    safe fn unikey_session_set_macros(
+        handle: RawHandle,
+        items: *const RawMacro,
+        count: usize,
     ) -> i32;
     safe fn unikey_session_process_char(
         handle: RawHandle,
@@ -291,7 +314,55 @@ impl CoreSession {
         if status != 0 || handle.opaque == 0 {
             return Err(BridgeError::Core(status));
         }
-        Ok(Self { handle })
+        let mut session = Self { handle };
+        session.apply_user_data(config)?;
+        Ok(session)
+    }
+
+    /// 利用者定義キーと省略入力をコアへ渡します。省略入力が無効なら内容を渡しません。
+    /// Chuyển phím tự định nghĩa và gõ tắt vào lõi. Khi tắt gõ tắt thì không chuyển nội dung.
+    fn apply_user_data(&mut self, config: &AppConfig) -> Result<(), BridgeError> {
+        if config.typing_method == TypingMethod::Custom {
+            let keys = config.custom_method.keys.join("\n");
+            let status = unikey_session_set_custom_keys(self.handle, keys.as_ptr(), keys.len());
+            if status != 0 {
+                // 壊れたキー設定でも入力を止めず、設定を書き換えずに基準方式へ戻します。
+                // Bảng phím hỏng không được làm ngừng gõ; quay về kiểu cơ sở và giữ nguyên cấu hình đã lưu.
+                let base = AppConfig {
+                    typing_method: match config.custom_method.base {
+                        TypingMethod::Custom => TypingMethod::Telex,
+                        base => base,
+                    },
+                    ..config.clone()
+                };
+                let raw = RawConfig::from_app(&base);
+                check(unikey_session_update_config(
+                    self.handle,
+                    &raw,
+                    core::ptr::null_mut(),
+                ))?;
+            }
+        }
+        let items: Vec<RawMacro> = if config.macros.enabled {
+            config
+                .macros
+                .entries
+                .iter()
+                .map(|entry| RawMacro {
+                    abbreviation: entry.abbreviation.as_ptr(),
+                    abbreviation_len: entry.abbreviation.len(),
+                    replacement: entry.replacement.as_ptr(),
+                    replacement_len: entry.replacement.len(),
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        check(unikey_session_set_macros(
+            self.handle,
+            items.as_ptr(),
+            items.len(),
+        ))
     }
 
     /// 設定を再作成なしで更新します。
@@ -303,6 +374,7 @@ impl CoreSession {
         if status != 0 {
             return Err(BridgeError::Core(status));
         }
+        self.apply_user_data(config)?;
         Ok(revision)
     }
 
@@ -386,6 +458,14 @@ impl CoreSession {
 impl Drop for CoreSession {
     fn drop(&mut self) {
         self.destroy();
+    }
+}
+
+fn check(status: i32) -> Result<(), BridgeError> {
+    if status == 0 {
+        Ok(())
+    } else {
+        Err(BridgeError::Core(status))
     }
 }
 

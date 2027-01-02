@@ -7,7 +7,8 @@ use std::hint::black_box;
 
 use libfuzzer_sys::fuzz_target;
 use unikey_core::{
-    Charset, HostCommand, HostEvent, KeyInput, Session, TypingConfig, TypingMethod,
+    Charset, CustomMethod, HostCommand, HostEvent, KeyInput, MAX_OUTPUT_BYTES, MacroTable, Session,
+    TypingConfig, TypingMethod,
 };
 
 const SAMPLE_UNICODE: &[char] = &[
@@ -27,7 +28,7 @@ fn pick_char(data: &[u8], index: usize) -> char {
             2 => '!',
             3 => '?',
             4 => '(',
-            _ => '"',
+            _ => '\\',
         },
         16..=23 => SAMPLE_UNICODE[(byte as usize) % SAMPLE_UNICODE.len()],
         24 => char::from_u32(((byte as u32) << 8) | u32::from(next))
@@ -46,11 +47,13 @@ fuzz_target!(|data: &[u8]| {
     if data.len() < 3 {
         return;
     }
-    let method = if data[0] & 1 == 0 {
-        TypingMethod::Telex
-    } else {
-        TypingMethod::Vni
-    };
+    let method = [
+        TypingMethod::Telex,
+        TypingMethod::Vni,
+        TypingMethod::SimpleTelex,
+        TypingMethod::Viqr,
+        TypingMethod::Custom,
+    ][usize::from(data[0] % 5)];
     let config = TypingConfig {
         method,
         modern_style: data[1] & 1 == 0,
@@ -58,9 +61,25 @@ fuzz_target!(|data: &[u8]| {
         spell_check: data[1] & 4 == 0,
         auto_restore: data[1] & 8 != 0,
         viet_key: data[1] & 16 == 0,
-        charset: Charset::Utf8Nfc,
+        charset: [
+            Charset::Utf8Nfc,
+            Charset::Utf8Nfd,
+            Charset::Tcvn3Abc,
+            Charset::VniWindows,
+            Charset::Viqr,
+        ][usize::from((data[0] / 5) % 5)],
     };
     let mut session = Session::new(config);
+    if let Ok(custom) =
+        CustomMethod::parse(["s", "f", "?", "x", "j .", "aa ee oo", "w", "w (", "dd", "z"])
+    {
+        session.set_custom_method(custom);
+    }
+    if data[1] & 32 != 0
+        && let Ok(macros) = MacroTable::new([("d", "đường 東😀"), ("as", ""), ("W", "ế\nw")])
+    {
+        session.set_macros(macros);
+    }
     let limit = data.len().min(1024);
     let mut index = 2_usize;
     while index < limit {
@@ -73,7 +92,8 @@ fuzz_target!(|data: &[u8]| {
             0..=6 => {
                 let ch = pick_char(data, index);
                 let output = session.process_key(KeyInput::Char(ch));
-                black_box(&output);
+                assert!(output.consumed != output.pass_through);
+                assert!(output.finalize || output.composing != output.text.is_empty());
             }
             7 => {
                 let output = session.process_key(KeyInput::Backspace);
@@ -105,7 +125,7 @@ fuzz_target!(|data: &[u8]| {
                 black_box(&output);
             }
             10 => {
-                let output = session.process_event(match variant % 5 {
+                let output = session.process_event(match variant % 6 {
                     0 => HostEvent::FocusWillChange {
                         host_allows_commit: variant & 1 == 0,
                     },
@@ -118,6 +138,7 @@ fuzz_target!(|data: &[u8]| {
                         ),
                     },
                     3 => HostEvent::Paste,
+                    4 => HostEvent::RestoreKeys,
                     _ => HostEvent::Other,
                 });
                 black_box(&output);
@@ -134,6 +155,6 @@ fuzz_target!(|data: &[u8]| {
         index += 1 + usize::from(data[index] & 1);
     }
     let output = session.output();
-    assert!(output.len() <= unikey_core::MAX_TEMP_UTF8_BYTES);
+    assert!(output.len() <= MAX_OUTPUT_BYTES);
     let _ = black_box(output);
 });

@@ -6,8 +6,7 @@ use std::io;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use notify::{RecommendedWatcher, RecursiveMode, Watcher};
-
+use crate::dir_watch::DirWatch;
 use crate::fs_security::{open_lock_file, try_lock_exclusive};
 use crate::paths::ConfigPaths;
 
@@ -32,7 +31,14 @@ impl SingleInstance {
         paths.ensure_dir()?;
         let lock_path = paths.config_dir().join(INSTANCE_LOCK_FILE);
         let file = open_lock_file(&lock_path)?;
+        let signal = paths.config_dir().join(ACTIVATE_SIGNAL_FILE);
+        let stale = fs::read(&signal).ok();
         if try_lock_exclusive(&file)? {
+            // 以前の実行が残したシグナルだけを消します。これより後に届くものは、監視の開始前でも有効です。
+            // Chỉ xóa tín hiệu do lần chạy trước để lại. Tín hiệu đến sau đó vẫn có hiệu lực, kể cả trước khi bắt đầu theo dõi.
+            if stale.is_some() && stale == fs::read(&signal).ok() {
+                fs::remove_file(&signal)?;
+            }
             Ok(Some(Self { _file: file }))
         } else {
             Ok(None)
@@ -98,46 +104,23 @@ impl SingleInstance {
     where
         F: Fn(Option<String>) + Send + 'static,
     {
-        paths.ensure_dir()?;
-        let watch_dir = paths.config_dir().to_path_buf();
-        let watched_dir = watch_dir.clone();
-        let signal_name = ACTIVATE_SIGNAL_FILE.to_string();
         let signal_path = paths.config_dir().join(ACTIVATE_SIGNAL_FILE);
         let mut last_content = String::new();
-        let mut watcher =
-            notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
-                let Ok(event) = event else {
-                    return;
-                };
-                if event.kind.is_access() || event.kind.is_other() {
-                    return;
-                }
-                let matches_signal = event.paths.is_empty()
-                    || event.paths.iter().any(|path| {
-                        path.file_name().and_then(|name| name.to_str())
-                            == Some(signal_name.as_str())
-                            || path == &watched_dir
-                    });
-                if matches_signal {
-                    let content = fs::read_to_string(&signal_path).unwrap_or_default();
-                    if content.is_empty() || content == last_content {
-                        return;
-                    }
-                    last_content = content.clone();
-                    let target = content
-                        .lines()
-                        .next()
-                        .map(str::trim)
-                        .filter(|text| !text.is_empty())
-                        .map(str::to_string);
-                    on_target(target);
-                }
-            })
-            .map_err(io::Error::other)?;
-        watcher
-            .watch(&watch_dir, RecursiveMode::NonRecursive)
-            .map_err(io::Error::other)?;
-        Ok(ActivationWatch { _watcher: watcher })
+        let watch = DirWatch::start(paths.clone(), move |_| {
+            let content = fs::read_to_string(&signal_path).unwrap_or_default();
+            if content.is_empty() || content == last_content {
+                return;
+            }
+            let target = content
+                .lines()
+                .next()
+                .map(str::trim)
+                .filter(|text| !text.is_empty())
+                .map(str::to_string);
+            last_content = content;
+            on_target(target);
+        })?;
+        Ok(ActivationWatch { _watch: watch })
     }
 }
 
@@ -150,5 +133,5 @@ fn activate_temp_path(paths: &ConfigPaths) -> PathBuf {
 /// 起動シグナル監視を破棄すると監視を停止します。
 /// Bỏ đối tượng theo dõi tín hiệu khởi động sẽ dừng theo dõi.
 pub struct ActivationWatch {
-    _watcher: RecommendedWatcher,
+    _watch: DirWatch,
 }

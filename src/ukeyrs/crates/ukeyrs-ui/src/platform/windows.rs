@@ -4,7 +4,10 @@
 use std::path::Path;
 
 use ukeyrs_config::KeyCombo;
-use ukeyrs_platform::{AppMetadata, PlatformHost, PlatformOutcome, ShortcutCheck, SourceStatus};
+use ukeyrs_platform::{
+    ActivationOutcome, ActivationReason, AppMetadata, PlatformHost, PlatformOutcome, ShortcutCheck,
+    SourceStatus,
+};
 
 use super::build_info;
 use super::{run_command, validate_config_path, validate_https_url};
@@ -27,6 +30,10 @@ impl PlatformHost for WindowsPlatformHost {
             0 => SourceStatus::Inactive,
             _ => SourceStatus::Unverified,
         }
+    }
+
+    fn activate_input_source(&self, _reason: ActivationReason) -> ActivationOutcome {
+        ActivationOutcome::Unsupported
     }
 
     fn check_shortcut(&self, combo: &KeyCombo) -> ShortcutCheck {

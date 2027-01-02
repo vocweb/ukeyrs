@@ -10,6 +10,7 @@ extern crate gpui_kit as gpui;
 
 use gpui_kit::App;
 use ukeyrs_config::{ConfigPaths, SingleInstance};
+use ukeyrs_platform::ActivationReason;
 
 use ukeyrs_ui::app::{self, AppState, AppStateInit};
 use ukeyrs_ui::{platform, windows};
@@ -58,12 +59,16 @@ fn main() {
                 ipc_timeout: app::DEFAULT_IPC_TIMEOUT,
                 instance_guard: instance_guard.take(),
             };
+            let fresh_install = ukeyrs_config::take_install_request(&paths);
             if let Err(error) = AppState::install(cx, init) {
                 eprintln!("ukeyrs: {error}");
                 cx.quit();
                 return;
             }
             ukeyrs_ui::bridge::install(cx);
+            if fresh_install {
+                ukeyrs_ui::bridge::activate_source(cx, ActivationReason::FreshInstall);
+            }
             ukeyrs_ui::bridge::watch_activation(cx);
             #[cfg(windows)]
             tray::install(cx);

@@ -19,7 +19,7 @@ gpui-kit = "=1.1.0"
 rust-i18n = "=4.2.4"
 ukeyrs-config.workspace = true
 ukeyrs-platform.workspace = true
-unicode-normalization = "=0.1.26"
+unikey-core.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 async-channel = "=2.5.0"
