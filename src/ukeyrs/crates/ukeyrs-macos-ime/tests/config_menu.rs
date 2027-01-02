@@ -182,6 +182,16 @@ fn config_paths_helper_is_available_for_tests() {
     assert!(paths.config_file().ends_with("config.json"));
 }
 
+/// Windows では監視側がファイルを開いている間、ディレクトリ名の変更が拒否されるため再試行します。
+/// Windows từ chối đổi tên thư mục khi bộ theo dõi đang mở tệp bên trong, nên phải thử lại.
+fn move_away(from: &std::path::Path, to: &std::path::Path) {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while let Err(error) = std::fs::rename(from, to) {
+        assert!(Instant::now() < deadline, "move: {error}");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
 #[test]
 fn settings_and_ipc_recover_after_the_config_directory_is_replaced() {
     let (dir, mut engine, paths) = open_engine(true);
@@ -204,7 +214,7 @@ fn settings_and_ipc_recover_after_the_config_directory_is_replaced() {
         }
     };
     wait(&mut engine, TypingMethod::Telex, 5);
-    std::fs::rename(paths.config_dir(), dir.path().join("moved")).expect("move");
+    move_away(paths.config_dir(), &dir.path().join("moved"));
     wait(&mut engine, TypingMethod::Telex, 0);
     let saved = store
         .update(0, |config| {
@@ -240,7 +250,7 @@ fn a_replaced_directory_with_the_same_revision_is_applied_to_open_sessions() {
         std::thread::sleep(Duration::from_millis(10));
     }
     let handle = active_session(&mut engine, 1);
-    std::fs::rename(paths.config_dir(), dir.path().join("moved")).expect("move");
+    move_away(paths.config_dir(), &dir.path().join("moved"));
     save(InputMode::Direct);
     // 改訂番号は同じ 1 のままなので、途中で読まずに監視の反映だけを待ちます。
     // Số bản sửa đổi vẫn là 1, nên chỉ chờ bộ theo dõi áp dụng chứ không đọc giữa chừng.
@@ -264,7 +274,7 @@ fn replace_with_corrupt_directory() {
     let prepared = dir.path().join("prepared");
     std::fs::create_dir(&prepared).expect("prepare");
     std::fs::write(prepared.join("config.json"), "{broken").expect("corrupt");
-    std::fs::rename(paths.config_dir(), dir.path().join("moved")).expect("move");
+    move_away(paths.config_dir(), &dir.path().join("moved"));
     // 監視が先に空のディレクトリを作り直すことがあるため、置き換わるまで繰り返します。
     // Bộ theo dõi có thể kịp tạo lại thư mục trước, nên lặp đến khi thay được.
     while std::fs::rename(&prepared, paths.config_dir()).is_err() {
