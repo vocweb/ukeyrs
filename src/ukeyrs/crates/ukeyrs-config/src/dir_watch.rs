@@ -127,6 +127,13 @@ fn register(paths: &ConfigPaths, sender: Sender<Message>) -> io::Result<Recommen
             event.kind,
             EventKind::Remove(_) | EventKind::Modify(ModifyKind::Name(_))
         );
+        // 親ディレクトリも監視する OS では、無関係な隣のファイルのイベントが届きます。
+        // Trên hệ điều hành phải theo dõi cả thư mục cha, sự kiện của các tệp không liên quan cũng được gửi tới.
+        let unrelated =
+            !event.paths.is_empty() && !event.paths.iter().any(|path| path.starts_with(&directory));
+        if unrelated {
+            return;
+        }
         if moved && event.paths.contains(&directory) {
             let _ = sender.send(Message::Replaced);
         } else if may_change_content(&event.kind)
@@ -150,6 +157,13 @@ fn register(paths: &ConfigPaths, sender: Sender<Message>) -> io::Result<Recommen
     watcher
         .watch(paths.config_dir(), mode)
         .map_err(io::Error::other)?;
+    // Windows は監視中のディレクトリ自体の名前変更を通知しません。親を監視できない環境でも通常の監視は続けます。
+    // Windows không báo khi chính thư mục đang theo dõi bị đổi tên. Nếu không theo dõi được thư mục cha thì vẫn giữ bộ theo dõi chính.
+    if cfg!(windows)
+        && let Some(parent) = paths.config_dir().parent()
+    {
+        let _ = watcher.watch(parent, RecursiveMode::NonRecursive);
+    }
     Ok(watcher)
 }
 
