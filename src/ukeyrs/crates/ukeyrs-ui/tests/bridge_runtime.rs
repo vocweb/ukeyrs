@@ -78,8 +78,18 @@ fn unblock_config_file(paths: &ConfigPaths) {
     std::fs::remove_dir(paths.config_file()).expect("unblock config path");
 }
 
+/// Ngôn ngữ giao diện là biến chung của tiến trình, nên các kiểm thử đổi nó phải chạy lần lượt.
+/// 表示言語はプロセス全体で共有されるため、それを変えるテストは順番に実行する。
+fn lock_locale() -> std::sync::MutexGuard<'static, ()> {
+    static LOCALE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    LOCALE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 #[gpui_kit::test]
 fn prefs_update_persists_config_and_shortcut(cx: &mut TestAppContext) {
+    let _locale = lock_locale();
     cx.update(|cx| {
         gpui_kit::init(cx);
         install(cx, SourceStatus::Inactive);
@@ -113,6 +123,7 @@ fn prefs_update_persists_config_and_shortcut(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn language_and_onboarding_persist_to_store(cx: &mut TestAppContext) {
+    let _locale = lock_locale();
     cx.update(|cx| {
         gpui_kit::init(cx);
         install(cx, SourceStatus::Active);
@@ -137,6 +148,7 @@ fn language_and_onboarding_persist_to_store(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn prefs_save_failure_keeps_value_and_retry_persists(cx: &mut TestAppContext) {
+    let _locale = lock_locale();
     cx.update(|cx| {
         gpui_kit::init(cx);
         let dir = tempfile::tempdir().expect("tempdir");
@@ -166,6 +178,7 @@ fn prefs_save_failure_keeps_value_and_retry_persists(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn pending_prefs_and_language_retry_together(cx: &mut TestAppContext) {
+    let _locale = lock_locale();
     cx.update(|cx| {
         gpui_kit::init(cx);
         let dir = tempfile::tempdir().expect("tempdir");
@@ -199,6 +212,7 @@ fn pending_prefs_and_language_retry_together(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn later_save_flushes_pending_language(cx: &mut TestAppContext) {
+    let _locale = lock_locale();
     cx.update(|cx| {
         gpui_kit::init(cx);
         let dir = tempfile::tempdir().expect("tempdir");
@@ -227,6 +241,7 @@ fn later_save_flushes_pending_language(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn automatic_activation_calls_the_os_once_and_repair_may_follow(cx: &mut TestAppContext) {
+    let _locale = lock_locale();
     let calls = || ACTIVATIONS.load(std::sync::atomic::Ordering::SeqCst);
     let fresh = ActivationReason::FreshInstall;
     cx.update(|cx| {
@@ -257,6 +272,7 @@ fn automatic_activation_calls_the_os_once_and_repair_may_follow(cx: &mut TestApp
 
 #[gpui_kit::test]
 fn turning_macros_off_keeps_the_list_for_later(cx: &mut TestAppContext) {
+    let _locale = lock_locale();
     cx.update(|cx| {
         gpui_kit::init(cx);
         install(cx, SourceStatus::Inactive);
